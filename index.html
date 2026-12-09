@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Invoice Studio</title>
+  <meta name="claude:viewport-fit-sides" content="cover">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Playfair+Display:wght@600;700&family=Lora:wght@400;500;600&display=swap">
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    :root {
+      --bg:#eef1f0; --panel:#ffffff; --ink:#14201d; --muted:#5d6b67; --line:#d9e0dd;
+      --accent:#0d6b57; --accent-ink:#ffffff; --accent-soft:#dff1ec; --warn:#a4570b; --bad:#b42318; --field:#f6f8f7;
+      --f-display:'Bricolage Grotesque','IBM Plex Sans',system-ui,sans-serif;
+      --f-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+      --f-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+    }
+    @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+      --bg:#0e1514; --panel:#162120; --ink:#e7efec; --muted:#93a5a0; --line:#263634;
+      --accent:#3fc3a2; --accent-ink:#06211b; --accent-soft:#17332d; --warn:#e0a259; --bad:#ff8a7a; --field:#101a19; color-scheme:dark}}
+    :root[data-theme="dark"]{
+      --bg:#0e1514; --panel:#162120; --ink:#e7efec; --muted:#93a5a0; --line:#263634;
+      --accent:#3fc3a2; --accent-ink:#06211b; --accent-soft:#17332d; --warn:#e0a259; --bad:#ff8a7a; --field:#101a19; color-scheme:dark}
+    *{box-sizing:border-box}
+    body{margin:0;padding:0;font-family:var(--f-body);font-size:15px;line-height:1.5;background:var(--bg);color:var(--ink);
+      padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 120px}
+    .wrap{max-width:1040px;margin:0 auto}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+    .brand{display:flex;align-items:center;gap:12px;cursor:pointer}
+    .mark{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 18px var(--f-display)}
+    h1{font:700 22px/1.1 var(--f-display);margin:0;letter-spacing:-.01em}
+
+    .top-right { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .mode-switch { display:flex; background:var(--panel); border:1px solid var(--line); border-radius:99px; padding:3px; }
+    .mode-switch button { border:none; background:transparent; padding:6px 14px; border-radius:99px; font-size:13px; font-weight:600; color:var(--muted); }
+    .mode-switch button.on { background:var(--accent); color:var(--accent-ink); }
+
+    .steps{display:flex;gap:6px;flex-wrap:wrap}
+    .steps button{display:flex;align-items:center;gap:8px;padding:8px 14px 8px 8px;border-radius:99px;background:transparent;border:1px solid var(--line);color:var(--muted);font:500 13px var(--f-body)}
+    .steps .num{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:600 12px var(--f-mono);background:var(--line);color:var(--ink)}
+    .steps button.on{background:var(--panel);color:var(--ink);border-color:var(--accent)}
+    .steps button.on .num{background:var(--accent);color:var(--accent-ink)}
+    .steps button.done .num{background:var(--accent-soft);color:var(--accent)}
+
+    button{font:500 14px var(--f-body);cursor:pointer;border-radius:10px;padding:11px 18px;border:1px solid var(--line);background:var(--panel);color:var(--ink);transition:transform .12s,background .12s,filter .12s}
+    button:hover{background:var(--accent-soft)}
+    button:active{transform:translateY(1px)}
+    button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+    button.primary:hover{filter:brightness(1.1);background:var(--accent)}
+    button.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
+    button.danger:hover{background:var(--bad);color:#fff}
+    button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+    button.link{border:none;background:none;color:var(--accent);padding:4px 6px;font-size:13px}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    h2{font:700 28px/1.15 var(--f-display);margin:0 0 4px;letter-spacing:-.015em}
+    .lead{color:var(--muted);margin:0 0 22px}
+
+    .tab{display:none}
+    .tab.on{display:block}
+    .step{display:none}.step.on{display:block;animation:in .22s ease both}
+    @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+    .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+    @media (max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+    .card h3{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:0 0 14px}
+    .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+    .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    @media (max-width:560px){.g,.g3{grid-template-columns:minmax(0,1fr)}}
+    .s2{grid-column:1/-1}
+    label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--muted);font-weight:500;min-width:0}
+    input,select,textarea{font:400 16px var(--f-body);color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:12px 13px;width:100%;min-width:0}
+    input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent);background:var(--panel)}
+    textarea{resize:vertical;min-height:70px}
+    .mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+    .chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--field);font-size:13px}
+    .chip button{border:none;background:none;border-radius:99px;padding:5px 10px;font-size:13px}
+    .chip .x{padding:5px 9px 5px 2px;color:var(--muted)}
+    .note{font-size:12.5px;margin-top:2px;min-height:18px}
+    .ok{color:var(--accent)}.err{color:var(--bad)}.muted{color:var(--muted)}
+    .tag{display:inline-block;font:600 11px var(--f-mono);padding:4px 10px;border-radius:99px;background:var(--accent-soft);color:var(--accent);letter-spacing:.03em}
+    .prow{display:grid;grid-template-columns:30px minmax(0,2.4fr) minmax(0,1fr) 84px 96px minmax(0,1.3fr) 34px;gap:12px;align-items:end;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+    .prow .pn{align-self:center;font:600 13px var(--f-mono);color:var(--muted)}
+    .prow .calc{grid-column:2/7;font:400 12.5px var(--f-mono);color:var(--muted)}
+    .prow .calc b{color:var(--ink);font-weight:500}
+    .prow .rm{padding:8px;border:none;background:none;color:var(--warn);font-size:18px;line-height:1}
+    @media (max-width:820px){
+      .prow{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .prow .pn{display:none}.prow .pd{grid-column:1/-1}.prow .calc{grid-column:1/-1}
+      .prow .rm{justify-self:end;grid-column:1/-1}}
+    .add{width:100%;border-style:dashed;padding:16px;font-size:15px;color:var(--accent);background:transparent}
+    .sumline{display:flex;gap:10px 26px;flex-wrap:wrap;margin-top:16px;color:var(--muted);font-size:13.5px}
+    .sumline b{font:500 14px var(--f-mono);color:var(--ink)}
+    .review-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+    .missing{background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:14px}
+    .missing b{color:var(--warn)}
+
+    /* ---------- Template picker (thumbnail bar) ---------- */
+    .tpl-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 2px 8px}
+    .tpl-head .lbl{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+    .tpl-head .cur{font:600 13px var(--f-body);color:var(--accent)}
+    .tpl-bar{display:flex;gap:12px;overflow-x:auto;padding:6px 4px 16px;margin-bottom:6px;scroll-snap-type:x proximity;scrollbar-width:thin}
+    .tpl{flex:none;width:114px;padding:7px 7px 9px;border:2px solid var(--line);border-radius:12px;background:var(--panel);text-align:center;scroll-snap-align:start}
+    .tpl:hover{background:var(--panel);border-color:var(--muted)}
+    .tpl.on{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+    .tpl .th{position:relative;width:98px;height:138px;overflow:hidden;border-radius:3px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.22)}
+    .tpl .th .paper{position:absolute;left:0;top:0;margin:0;width:760px;min-height:1075px;transform:scale(.129);transform-origin:0 0;pointer-events:none;border-radius:0;box-shadow:none}
+    .tpl span{display:block;font:600 11.5px var(--f-body);margin-top:7px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    /* ---------- Paper layouts ---------- */
+    .paper-wrap{overflow-x:auto}
+    .paper{--p-ink:#111;--p-mut:#555;--p-ln:#d9d9d9;--p-acc:#000;--p-tint:#f4f4f4;
+      --p-fb:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+      margin:0 auto;background:#fff;color:var(--p-ink);border-radius:8px;width:760px;transform-origin:top left;overflow:hidden;position:relative;
+      box-shadow:0 1px 0 var(--line),0 24px 50px -26px rgba(5,30,24,.55);font:400 12.5px/1.5 var(--p-fb)}
+    .paper .in{padding:30px 40px 28px}
+    .paper p,.paper h3,.paper h4,.paper h5,.paper h6{margin:0}
+    .paper table.t{width:100%;border-collapse:collapse;font-size:11.5px}
+    .paper .t thead th{background:#fff;color:#000;text-align:left;font:700 9.5px var(--p-fb);letter-spacing:.1em;text-transform:uppercase;padding:9px 8px;white-space:nowrap}
+    .paper .t td{padding:11px 8px;vertical-align:top;color:var(--p-ink)}
+    .paper .t td:first-child,.paper .t th:first-child{padding-left:12px}
+    .paper .t td:first-child{color:var(--p-mut);font-family:var(--f-mono)}
+    .paper .t td:last-child,.paper .t th:last-child{padding-right:12px}
+    .paper .t td:last-child{font-weight:600}
+    .paper .t .r{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+    .paper .t th.r{text-align:right;font-family:var(--p-fb)}
+    .paper .t .d{font-weight:500;font-size:12px}
+    .paper .t .hsn{color:var(--p-mut);font-family:var(--f-mono);font-size:10.5px;margin-top:2px}
+    .paper .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:11.5px}
+    .paper .kv span:nth-child(odd){color:var(--p-mut)}
+    .paper .kv span:nth-child(even){text-align:right;font:500 11.5px var(--f-mono)}
+    .paper .sum{display:flex;justify-content:space-between;gap:30px;margin-top:20px;align-items:flex-start}
+    .paper .words{flex:1;min-width:0}
+    .paper .words h4{margin:0 0 4px;font:600 10px var(--p-fb);letter-spacing:.16em;text-transform:uppercase;color:var(--p-mut)}
+    .paper .words p{font:600 13px/1.45 var(--p-fb)}
+    .paper .words .rc{margin-top:14px;color:var(--p-mut);font:400 11px var(--p-fb)}
+    .paper .tot{width:310px;flex:none}
+    .paper .tot .row{display:flex;justify-content:space-between;padding:6px 2px;font:400 12px var(--f-mono)}
+    .paper .tot .row span:first-child{font-family:var(--p-fb);color:var(--p-mut)}
+    .paper .tot .gt{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;margin-top:10px;font:600 12px var(--p-fb);letter-spacing:.1em;text-transform:uppercase}
+    .paper .tot .gt b{font:700 21px var(--p-fb);letter-spacing:-.01em;text-transform:none}
+    .paper .foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:34px;padding-top:14px;border-top:1px solid #bbb;gap:20px;color:var(--p-mut);font-size:10.5px}
+    .paper .sig{text-align:right;color:#000;font-size:11.5px}
+    .paper .sig .line{height:38px;border-bottom:1px solid #000;width:190px;margin-left:auto;margin-bottom:6px}
+
+    /* 1 Classic: standard GST invoice, header split, boxed party panel */
+    .L-classic{border-top:4px solid #000}
+    .L-classic .ph{display:flex;justify-content:space-between;gap:28px;align-items:flex-start;margin-bottom:24px}
+    .L-classic .ph h3{font:700 25px/1.1 var(--p-fb);margin-bottom:6px;letter-spacing:-.015em}
+    .L-classic .ph .who p{color:#444;font-size:11.5px;white-space:pre-line;max-width:330px}
+    .L-classic .ids{margin-top:8px;display:flex;gap:6px 16px;flex-wrap:wrap;font:400 11px var(--f-mono)}
+    .L-classic .ids b{font-weight:500;color:#444}
+    .L-classic .ttl{text-align:right;flex:none}
+    .L-classic .ttl .lbl{font:600 11px var(--p-fb);letter-spacing:.22em;text-transform:uppercase;color:#333}
+    .L-classic .ttl .big{font:700 32px/1.05 var(--p-fb);letter-spacing:-.02em;margin:2px 0 8px}
+    .L-classic .ttl .orig{font-size:10.5px;color:#444;letter-spacing:.08em;text-transform:uppercase}
+    .L-classic .mid{display:grid;grid-template-columns:1.25fr 1fr;border:1px solid #777;border-radius:4px;margin-bottom:22px}
+    .L-classic .mid>div{padding:14px 18px;min-width:0}
+    .L-classic .mid>div+div{border-left:1px solid #777}
+    .L-classic .mid h4{margin-bottom:6px;font:600 10px var(--p-fb);letter-spacing:.16em;text-transform:uppercase;color:#333}
+    .L-classic .mid .n{font:600 14px var(--p-fb);margin-bottom:2px}
+    .L-classic .mid p{white-space:pre-line}
+    .L-classic .mid .m{color:#444;font-size:11.5px}
+    .L-classic .t thead th{border-top:1.5px solid #000;border-bottom:1.5px solid #000}
+    .L-classic .t td{border-bottom:1px solid #b5b5b5}
+    .L-classic .tot .row{border-bottom:1px solid #b5b5b5}
+    .L-classic .tot .gt{border:2px solid #000;border-radius:4px}
+
+    /* 2 Modern: hero amount first, borderless columns */
+    .L-stripe{--p-ink:#1a1f36;--p-mut:#697386;--p-acc:#635bff;color:var(--p-ink)}
+    .sp-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:28px}
+    .sp-top .t1{font:600 24px var(--p-fb);letter-spacing:-.01em}
+    .sp-top .t2{font:500 12px var(--p-fb);color:var(--p-mut)}
+    .sp-hero{display:flex;justify-content:space-between;gap:30px;align-items:flex-end;padding-bottom:22px;border-bottom:1px solid #e6e9f0;margin-bottom:24px}
+    .sp-hero .k{font:600 10px var(--p-fb);letter-spacing:.14em;text-transform:uppercase;color:var(--p-acc)}
+    .sp-hero .amt{font:300 40px/1.1 var(--p-fb);letter-spacing:-.025em;margin-top:6px}
+    .sp-meta{display:grid;grid-template-columns:auto auto;gap:5px 22px;font-size:11.5px}
+    .sp-meta span:nth-child(odd){color:var(--p-mut)}
+    .sp-meta span:nth-child(even){text-align:right;font-weight:500}
+    .sp-cols{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-bottom:28px}
+    .sp-cols h5{margin-bottom:7px;font:600 10px var(--p-fb);letter-spacing:.14em;text-transform:uppercase;color:var(--p-acc)}
+    .sp-cols .n{font:600 13px var(--p-fb);margin-bottom:2px}
+    .sp-cols p{color:var(--p-mut);white-space:pre-line;font-size:11.5px}
+    .sp-cols .ids span{display:block;font-size:11.5px;color:var(--p-mut)}
+    .sp-cols .ids b{font-weight:500}
+    .L-stripe .t thead th{color:#697386;font-weight:600;border-bottom:1px solid #1a1f36}
+    .L-stripe .t td{border-bottom:1px solid #e6e9f0}
+    .L-stripe .tot .gt{border-top:1px solid #1a1f36;padding:12px 2px;margin-top:8px}
+    .L-stripe .tot .gt b{font-size:19px;font-weight:600}
+
+    /* 3 Sidebar: left panel with parties, main area with items */
+    .L-side{--p-acc:#2f5fa3;--p-ink:#1a2438;--p-mut:#5f6c82;min-height:1075px}
+    .L-side .in{padding:0;min-height:inherit}
+    .sd{display:flex;min-height:inherit}
+    .sd aside{width:212px;flex:none;background:#eef3fb;padding:32px 22px}
+    .sd .logo{width:44px;height:44px;border-radius:50%;background:var(--p-acc);color:#fff;display:grid;place-items:center;font:700 19px var(--p-fb)}
+    .sd aside h3{font:700 16px/1.25 var(--p-fb);margin:14px 0 6px}
+    .sd aside p{font-size:11px;color:var(--p-mut);white-space:pre-line}
+    .sd .sids span{display:block;font:400 10.5px var(--f-mono);color:var(--p-ink);margin-top:3px}
+    .sd .sids b{font-weight:500;color:var(--p-mut)}
+    .sd aside h5{margin:22px 0 6px;font:600 9.5px var(--p-fb);letter-spacing:.14em;text-transform:uppercase;color:var(--p-acc)}
+    .sd aside .n{font:600 12.5px var(--p-fb);margin-bottom:2px;color:var(--p-ink)}
+    .sd .kvl>div{margin-bottom:7px;font-size:11px}
+    .sd .kvl span{display:block;color:var(--p-mut);font-size:10px}
+    .sd .kvl b{font-weight:600}
+    .sd .due{font:700 21px/1.1 var(--p-fb);color:var(--p-acc)}
+    .sd main{flex:1;min-width:0;padding:32px 30px 28px}
+    .sd .mh{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:22px}
+    .sd .mh .lbl{font:600 11px var(--p-fb);letter-spacing:.22em;text-transform:uppercase;color:var(--p-acc)}
+    .sd .mh .big{font:700 24px var(--p-fb);letter-spacing:-.01em}
+    .sd .t{font-size:10.5px}
+    .sd .t thead th{background:#e6edf8;color:var(--p-acc);padding:8px 5px;letter-spacing:.06em}
+    .sd .t td{border-bottom:1px solid #e3e9f3;padding:9px 5px}
+    .sd .t td:first-child,.sd .t th:first-child{padding-left:8px}
+    .sd .t td:last-child,.sd .t th:last-child{padding-right:8px}
+    .sd .sum{flex-direction:column;gap:16px}
+    .sd .tot{width:100%}
+    .sd .tot .gt{background:#e6edf8;color:var(--p-acc);border-radius:8px}
+    .sd .foot{margin-top:28px}
+    .sd .sig .line{width:150px}
+
+    /* 4 Ledger grid: fully ruled, totals as table rows */
+    .L-grid{--p-ink:#000;--p-mut:#333}
+    .L-grid .in{padding:26px 30px}
+    .gd-title{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border:1px solid #000;border-bottom:0;padding:8px 12px}
+    .gd-title b{font:700 16px var(--p-fb);letter-spacing:.14em}
+    .gd-title i{justify-self:end;font:400 10px var(--p-fb);color:#444;font-style:normal;letter-spacing:.06em;text-transform:uppercase}
+    .gd-top{display:grid;grid-template-columns:1.2fr 1.1fr 1fr;border:1px solid #000}
+    .gd-top>div+div{border-left:1px solid #000}
+    .gd-top h6{padding:5px 10px;background:#efefef;border-bottom:1px solid #000;font:700 9.5px var(--p-fb);letter-spacing:.12em;text-transform:uppercase}
+    .gd-top .b{padding:9px 10px 11px;font-size:11px;white-space:pre-line;color:#222}
+    .gd-top .n{font:700 12.5px var(--p-fb);color:#000}
+    .gd-top .b span{display:block}
+    .gd-kv{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:11px}
+    .gd-kv span:nth-child(even){text-align:right;font-weight:600}
+    .L-grid .t{margin-top:-1px}
+    .L-grid .t th,.L-grid .t td{border:1px solid #000}
+    .L-grid .t thead th{background:#efefef;padding:7px 6px}
+    .L-grid .t td{padding:8px 6px}
+    .gd-bot,.gd-sign{display:grid;grid-template-columns:1.45fr 1fr;border:1px solid #000;border-top:0}
+    .gd-bot .gw{padding:9px 12px;border-right:1px solid #000}
+    .gd-bot h6{margin-bottom:4px;font:700 9.5px var(--p-fb);letter-spacing:.12em;text-transform:uppercase}
+    .gd-bot .gw p{font:600 12.5px/1.45 var(--p-fb)}
+    .gd-rows>div{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid #000;font:400 11.5px var(--f-mono)}
+    .gd-rows>div:last-child{border-bottom:0;background:#efefef;font-weight:600;font-size:13px}
+    .gd-rows span:first-child{font-family:var(--p-fb)}
+    .gd-sign .decl{padding:10px 12px;font-size:10.5px;color:#333;border-right:1px solid #000}
+    .gd-sign .gs{padding:10px 12px;text-align:right;font-size:11.5px}
+    .gd-sign .gs .line{height:42px;border-bottom:1px solid #000;margin:0 0 6px 40px}
+
+    /* 5 Cards: rounded containers and pills */
+    .L-cards{--p-acc:#0f766e;--p-ink:#1e293b;--p-mut:#64748b;--p-tint:#ecf8f6}
+    .cd-head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:24px}
+    .cd-head h3{font:700 22px/1.15 var(--p-fb);letter-spacing:-.015em;margin-bottom:5px}
+    .cd-head p{font-size:11.5px;color:var(--p-mut);white-space:pre-line;max-width:330px}
+    .cd-head .ids{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 14px;font:400 11px var(--f-mono)}
+    .cd-head .ids b{font-weight:500;color:var(--p-mut)}
+    .cd-pill{flex:none;background:var(--p-tint);color:var(--p-acc);border-radius:99px;padding:9px 22px;text-align:center}
+    .cd-pill small{display:block;font:600 9px var(--p-fb);letter-spacing:.2em}
+    .cd-pill b{font:700 15px var(--p-fb)}
+    .cd-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px}
+    .cd{border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;min-width:0}
+    .cd h5{margin-bottom:8px;font:600 9.5px var(--p-fb);letter-spacing:.14em;text-transform:uppercase;color:var(--p-acc)}
+    .cd .n{font:600 13px var(--p-fb);margin-bottom:2px}
+    .cd p{font-size:11px;color:var(--p-mut);white-space:pre-line}
+    .cd .kv{font-size:11px;gap:4px 10px}
+    .cd.due{background:var(--p-tint);border-color:#cfeae6}
+    .cd.due .amt{font:700 22px/1.15 var(--p-fb);color:var(--p-acc);margin-top:4px}
+    .cd.due small{color:var(--p-mut);font-size:10.5px}
+    .L-cards .t thead th{background:var(--p-tint);color:var(--p-acc);border:0}
+    .L-cards .t thead th:first-child{border-radius:10px 0 0 10px}
+    .L-cards .t thead th:last-child{border-radius:0 10px 10px 0}
+    .L-cards .t td{border-bottom:1px solid #edf1f6}
+    .L-cards .tot{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:10px 16px 14px}
+    .L-cards .tot .gt{background:var(--p-tint);color:var(--p-acc);border-radius:10px}
+
+    /* 6 Letterhead: centred serif */
+    .L-letter{--p-acc:#7a1f2b;--p-ink:#222;--p-mut:#666;--p-fd:'Playfair Display',Georgia,serif;--p-fb:'Lora',Georgia,'Times New Roman',serif;background:#fffdfb}
+    .lh-head{text-align:center;padding-bottom:16px;border-bottom:4px double var(--p-acc);margin-bottom:20px}
+    .lh-head h3{font:700 29px/1.1 var(--p-fd);color:var(--p-acc);margin-bottom:7px}
+    .lh-head p{font-size:11.5px;color:var(--p-mut);white-space:pre-line}
+    .lh-head .ids{margin-top:7px;display:flex;justify-content:center;gap:4px 18px;flex-wrap:wrap;font:400 11px var(--f-mono)}
+    .lh-head .ids b{font-weight:500;color:var(--p-mut)}
+    .lh-title{display:flex;align-items:center;gap:18px;margin-bottom:22px;font:600 12px var(--p-fb);letter-spacing:.38em;text-transform:uppercase;color:var(--p-acc)}
+    .lh-title::before,.lh-title::after{content:"";flex:1;height:1px;background:var(--p-acc)}
+    .lh-two{display:flex;justify-content:space-between;gap:30px;margin-bottom:26px}
+    .lh-to .l{font-style:italic;color:var(--p-mut);font-size:11.5px}
+    .lh-to .n{font:600 16px var(--p-fd);margin:2px 0 3px}
+    .lh-to p{font-size:11.5px;color:#444;white-space:pre-line}
+    .lh-det{display:grid;grid-template-columns:auto auto;gap:5px 14px;font-size:11.5px;align-content:start}
+    .lh-det span:nth-child(odd){font-style:italic;color:var(--p-mut)}
+    .lh-det span:nth-child(odd)::after{content:" :"}
+    .lh-det span:nth-child(even){text-align:right}
+    .L-letter .t thead th{color:var(--p-acc);border-top:3px double var(--p-acc);border-bottom:3px double var(--p-acc);letter-spacing:.14em}
+    .L-letter .t td{border-bottom:1px solid #e8dede}
+    .L-letter .words p{font-style:italic;font-weight:500}
+    .L-letter .tot .gt{border-top:1px solid var(--p-acc);border-bottom:3px double var(--p-acc);color:var(--p-acc);padding:9px 2px;margin-top:6px}
+    .L-letter .foot{border-top:1px solid var(--p-acc)}
+
+    /* 7 Receipt: narrow monospace till-roll */
+    .L-rcpt{font-family:var(--f-mono)}
+    .L-rcpt .in{padding:40px 0 44px}
+    .rc{width:410px;margin:0 auto;font-size:11px;line-height:1.55;color:#222}
+    .rc hr{border:0;border-top:1.5px dashed #444;margin:13px 0}
+    .rc hr.dbl{border-top:3px double #444;height:0}
+    .rc .c{text-align:center}
+    .rc .nm{font:500 17px var(--f-mono);margin-bottom:3px}
+    .rc .sm{font-size:10.5px;color:#444;white-space:pre-line}
+    .rc .ln{display:flex;justify-content:space-between;gap:14px}
+    .rc .it{margin-bottom:9px}
+    .rc .it .d{font-weight:500}
+    .rc .it .h{font-size:10px;color:#666}
+    .rc .tt{font-size:15px;font-weight:500}
+    .rc .bt{font-weight:500;letter-spacing:.12em}
+
+    /* 8 Banner: full-width header band, meta strip, bottom total band */
+    .L-band{--p-acc:#c2410c;--p-tint:#fdf1e7;--p-ink:#292524;--p-mut:#78716c}
+    .L-band .in{padding:0}
+    .bn-top{background:var(--p-tint);padding:30px 40px 26px;border-bottom:3px solid var(--p-acc);display:flex;justify-content:space-between;align-items:center;gap:24px}
+    .bn-l{display:flex;gap:16px;align-items:center;min-width:0}
+    .bn-l .logo{flex:none;width:54px;height:54px;border-radius:50%;background:var(--p-acc);color:#fff;display:grid;place-items:center;font:700 23px var(--p-fb)}
+    .bn-l h3{font:700 19px/1.2 var(--p-fb);margin-bottom:3px}
+    .bn-l p{font-size:11px;color:var(--p-mut);white-space:pre-line;max-width:300px}
+    .bn-r{text-align:right;flex:none}
+    .bn-r .lbl{font:600 10.5px var(--p-fb);letter-spacing:.24em;text-transform:uppercase;color:var(--p-acc)}
+    .bn-r .big{font:700 30px/1.1 var(--p-fb);letter-spacing:-.02em}
+    .bn-body{padding:22px 40px 30px}
+    .bn-meta{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding-bottom:16px;border-bottom:1px solid #eadfd5;margin-bottom:20px}
+    .bn-meta small{display:block;font:600 9px var(--p-fb);letter-spacing:.14em;text-transform:uppercase;color:var(--p-mut)}
+    .bn-meta b{font:600 12px var(--p-fb)}
+    .bn-par{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-bottom:24px}
+    .bn-par h5{margin-bottom:6px;font:600 10px var(--p-fb);letter-spacing:.14em;text-transform:uppercase;color:var(--p-acc)}
+    .bn-par .n{font:600 13px var(--p-fb);margin-bottom:2px}
+    .bn-par p{font-size:11.5px;color:var(--p-mut);white-space:pre-line}
+    .bn-par .ids span{display:block;font:400 11px var(--f-mono);color:var(--p-ink)}
+    .bn-par .ids b{font-weight:500;color:var(--p-mut)}
+    .L-band .t thead th{color:var(--p-acc);border-top:2px solid var(--p-acc);border-bottom:2px solid var(--p-acc)}
+    .L-band .t td{border-bottom:1px solid #eee3d9}
+    .bn-total{display:flex;justify-content:space-between;align-items:center;background:var(--p-tint);border-left:6px solid var(--p-acc);padding:16px 22px;margin-top:22px}
+    .bn-total span{font:600 12px var(--p-fb);letter-spacing:.16em;text-transform:uppercase;color:var(--p-acc)}
+    .bn-total b{font:700 24px var(--p-fb);color:var(--p-acc)}
+
+    /* Database Tab */
+    .db-bar { display:flex; gap:12px; margin-bottom:18px; flex-wrap:wrap; justify-content:space-between; }
+    .db-search { flex:1; min-width:240px; }
+    .db-table-card { overflow-x:auto; background:var(--panel); border:1px solid var(--line); border-radius:16px; }
+    .db-table { width:100%; border-collapse:collapse; text-align:left; font-size:13.5px; }
+    .db-table th { background:var(--field); padding:12px 16px; border-bottom:1px solid var(--line); font-weight:600; color:var(--muted); }
+    .db-table td { padding:14px 16px; border-bottom:1px solid var(--line); vertical-align:middle; }
+    .db-table tr:last-child td { border-bottom:none; }
+    .db-actions { display:flex; gap:6px; flex-wrap:wrap; }
+    .db-actions button { padding:6px 12px; font-size:12.5px; border-radius:8px; }
+    .empty-db { text-align:center; padding:48px 16px; color:var(--muted); }
+
+    .dock{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:1px solid var(--line);
+      padding:12px max(16px,env(safe-area-inset-left,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-right,0px))}
+    .dock .in{max-width:1040px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .dock .tt{display:flex;flex-direction:column;line-height:1.2}
+    .dock .tt small{color:var(--muted);font-size:12px}
+    .dock .tt b{font:700 22px var(--f-display);letter-spacing:-.01em}
+    .dock .btns{display:flex;gap:10px}
+    .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:500;opacity:0;pointer-events:none;transition:.2s;z-index:20;max-width:90vw;text-align:center}
+    .toast.on{opacity:1;transform:translate(-50%,0)}
+    #fallback{display:none;margin-top:14px}
+    #fallback textarea{font-family:var(--f-mono);font-size:12px;min-height:180px}
+    @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="top">
+    <div class="brand" id="brandBtn"><div class="mark">₹</div><h1>Invoice Studio</h1></div>
+
+    <div class="top-right">
+      <div class="mode-switch">
+        <button id="tabEditorBtn" class="on">Editor</button>
+        <button id="tabDbBtn">Saved Invoices (<span id="savedCount">0</span>)</button>
+      </div>
+
+      <nav class="steps" id="steps">
+        <button data-go="1"><span class="num">1</span>Invoice</button>
+        <button data-go="2"><span class="num">2</span>Parties</button>
+        <button data-go="3"><span class="num">3</span>Products</button>
+        <button data-go="4"><span class="num">4</span>Review</button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- EDITOR TAB -->
+  <div class="tab on" id="tabEditor">
+    <!-- STEP 1 -->
+    <section class="step" id="step1">
+      <h2>Invoice details</h2>
+      <p class="lead">Start with the invoice number and date. Press Enter to move to the next box.</p>
+      <div class="card">
+        <div class="g">
+          <label>Invoice number<input id="invNo" autocomplete="off"></label>
+          <label>Invoice date<input id="invDate" type="date"></label>
+          <label>Order number (optional)<input id="ordNo" autocomplete="off"></label>
+          <label>Order date (optional)<input id="ordDate" type="date"></label>
+          <label class="s2">Tax type
+            <select id="taxMode">
+              <option value="auto">Automatic: IGST for different states, CGST + SGST for the same state</option>
+              <option value="intra">Always CGST + SGST</option>
+              <option value="inter">Always IGST</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2 -->
+    <section class="step" id="step2">
+      <h2>Seller and buyer</h2>
+      <p class="lead">Typing a GSTIN fills in the state for you. Parties you use are saved on this device for next time.</p>
+      <div class="two">
+        <div class="card">
+          <h3>Seller</h3>
+          <div class="chips" id="sChips"></div>
+          <div class="g">
+            <label class="s2">Name<input id="sName" autocomplete="off"></label>
+            <label class="s2">Address<textarea id="sAddr"></textarea></label>
+            <label>Pincode<input id="sPin" class="mono" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+            <label>State<select id="sState"></select></label>
+            <label>Contact<input id="sContact" autocomplete="off"></label>
+            <label>GSTIN (optional)<input id="sGst" class="mono" maxlength="15" autocomplete="off"><span class="note" id="sGstNote"></span></label>
+            <label class="s2">PAN (optional)<input id="sPan" class="mono" maxlength="10" autocomplete="off"></label>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Buyer</h3>
+          <div class="chips" id="bChips"></div>
+          <div class="g">
+            <label class="s2">Name<input id="bName" autocomplete="off"></label>
+            <label class="s2">Address<textarea id="bAddr"></textarea></label>
+            <label>Pincode<input id="bPin" class="mono" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+            <label>State<select id="bState"></select></label>
+            <label>Contact<input id="bContact" autocomplete="off"></label>
+            <label>GSTIN (optional)<input id="bGst" class="mono" maxlength="15" autocomplete="off"><span class="note" id="bGstNote"></span></label>
+          </div>
+        </div>
+      </div>
+      <p style="margin-top:16px"><span class="tag" id="taxTag"></span></p>
+    </section>
+
+    <!-- STEP 3 -->
+    <section class="step" id="step3">
+      <h2>Products</h2>
+      <p class="lead">Enter the total each product costs including GST. Taxable value and tax are worked out for you. Press Enter in the last box to add another product.</p>
+      <div id="items"></div>
+      <button class="add" id="btnAdd" type="button">+ Add another product</button>
+      <div class="sumline" id="sumline"></div>
+    </section>
+
+    <!-- STEP 4 -->
+    <section class="step" id="step4">
+      <h2>Review and download</h2>
+      <p class="lead">Pick a style from the thumbnails, check the invoice, then save it or download the PDF. The PDF matches the style you choose and is A4.</p>
+      <div id="missing"></div>
+      <div class="review-bar">
+        <button class="primary" id="btnSaveDb">Save Invoice</button>
+        <button class="primary" id="btnPdf">Download PDF</button>
+        <button id="btnCopy">Copy as text</button>
+        <button id="btnNew">Start next invoice</button>
+      </div>
+      <div class="tpl-head"><span class="lbl">Invoice style</span><span class="cur" id="tplName"></span></div>
+      <div class="tpl-bar" id="tplBar" role="group" aria-label="Invoice style"></div>
+      <div class="paper-wrap" id="pw"><div class="paper L-classic" id="paper"></div></div>
+      <div id="fallback" class="card">
+        <div class="note muted" style="margin-bottom:8px">Your browser blocked automatic copying. Select the text below and copy it.</div>
+        <textarea id="fbText" readonly></textarea>
+      </div>
+    </section>
+  </div>
+
+  <!-- SAVED DATABASE TAB -->
+  <div class="tab" id="tabDb">
+    <h2>Saved Invoices</h2>
+    <p class="lead">All saved invoices stored locally on this browser. View, modify, delete, or reprint PDFs anytime in the style you saved them with.</p>
+
+    <div class="db-bar">
+      <input type="search" id="dbSearch" class="db-search" placeholder="Search by Invoice #, Seller, Buyer, or GSTIN...">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="btnExportDb">Backup Data (Export JSON)</button>
+        <button id="btnImportDb" class="primary">Restore Backup (Import JSON)</button>
+        <input type="file" id="importFileInput" accept=".json" style="display:none">
+      </div>
+    </div>
+
+    <div class="db-table-card">
+      <table class="db-table">
+        <thead>
+          <tr>
+            <th>Inv #</th>
+            <th>Date</th>
+            <th>Seller</th>
+            <th>Buyer</th>
+            <th>Total Amount</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dbTbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- DOCK FOOTER -->
+<div class="dock" id="dockNav">
+  <div class="in">
+    <div class="tt"><small id="dockSub">Invoice total</small><b id="dockTotal">₹0.00</b></div>
+    <div class="btns"><button id="btnBack">Back</button><button class="primary" id="btnNext">Next</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+var STATES=[["Andaman and Nicobar Islands","35"],["Andhra Pradesh","37"],["Arunachal Pradesh","12"],["Assam","18"],["Bihar","10"],["Chandigarh","04"],["Chhattisgarh","22"],["Dadra and Nagar Haveli and Daman and Diu","26"],["Delhi","07"],["Goa","30"],["Gujarat","24"],["Haryana","06"],["Himachal Pradesh","02"],["Jammu and Kashmir","01"],["Jharkhand","20"],["Karnataka","29"],["Kerala","32"],["Ladakh","38"],["Lakshadweep","31"],["Madhya Pradesh","23"],["Maharashtra","27"],["Manipur","14"],["Meghalaya","17"],["Mizoram","15"],["Nagaland","13"],["Odisha","21"],["Puducherry","34"],["Punjab","03"],["Rajasthan","08"],["Sikkim","11"],["Tamil Nadu","33"],["Telangana","36"],["Tripura","16"],["Uttar Pradesh","09"],["Uttarakhand","05"],["West Bengal","19"]];
+var RATES=[0,0.25,3,5,12,18,28];
+var $=function(id){return document.getElementById(id)};
+var FIELDS=["invNo","invDate","ordNo","ordDate","taxMode","sName","sAddr","sPin","sState","sContact","sGst","sPan","bName","bAddr","bPin","bState","bContact","bGst"];
+var PARTY=["Name","Addr","Pin","State","Contact","Gst"];
+var items=[],step=1,parties={s:[],b:[]},downloads=null;
+var dbInvoices=[];
+var tpl="classic";var lastHtml={};
+var KEY_STATE="invoice-studio-v2";
+var KEY_DB="invoice-studio-db-records";
+
+/* ---------- Invoice layouts (each has its own HTML preview and its own PDF drawing) ---------- */
+var THEMES=[
+ {id:"classic",name:"Classic"},
+ {id:"stripe",name:"Modern"},
+ {id:"side",name:"Sidebar"},
+ {id:"grid",name:"Ledger Grid"},
+ {id:"cards",name:"Cards"},
+ {id:"letter",name:"Letterhead"},
+ {id:"rcpt",name:"Receipt"},
+ {id:"band",name:"Banner"}
+];
+function curTheme(){for(var i=0;i<THEMES.length;i++)if(THEMES[i].id===tpl)return THEMES[i];return THEMES[0]}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmtDate(s){if(!s)return"";var p=s.split("-");return p[2]+"."+p[1]+"."+p[0]}
+function num(n){return Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function money(n){return "₹"+num(n)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function r2(n){return Math.round((n+Number.EPSILON)*100)/100}
+function codeOf(name){for(var i=0;i<STATES.length;i++)if(STATES[i][0]===name)return STATES[i][1];return""}
+function nameOf(code){for(var i=0;i<STATES.length;i++)if(STATES[i][1]===code)return STATES[i][0];return""}
+function newItem(){return{desc:"",hsn:"",qty:"1",rate:"18",total:""}}
+function nextNo(s){var m=String(s||"").match(/^(.*?)(\d+)(\D*)$/);if(!m)return s;var n=String(parseInt(m[2],10)+1);while(n.length<m[2].length)n="0"+n;return m[1]+n+m[3]}
+
+/* Amount in words, Indian numbering */
+var ones=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+var tens=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+function b1000(n){var s="";if(n>=100){s+=ones[Math.floor(n/100)]+" Hundred";n%=100;if(n)s+=" "}
+  if(n>=20){s+=tens[Math.floor(n/10)];if(n%10)s+="-"+ones[n%10]}else if(n>0){s+=ones[n]}return s}
+function intWords(n){if(n===0)return"Zero";var p=[];
+  var cr=Math.floor(n/10000000);n%=10000000;var lk=Math.floor(n/100000);n%=100000;var th=Math.floor(n/1000);n%=1000;
+  if(cr)p.push(intWords(cr)+" Crore");if(lk)p.push(b1000(lk)+" Lakh");if(th)p.push(b1000(th)+" Thousand");if(n)p.push(b1000(n));return p.join(" ")}
+function words(a){var t=Math.round(a*100),rs=Math.floor(t/100),ps=t%100;var s="Rupees "+intWords(rs);if(ps)s+=" and "+intWords(ps)+" Paise";return s+" Only"}
+
+/* Calculation */
+function calc(){
+  var sCode=codeOf($("sState").value),bCode=codeOf($("bState").value),mode=$("taxMode").value;
+  var inter=mode==="auto"?sCode!==bCode:mode==="inter";
+  var rows=items.map(function(it,i){
+    var total=Math.max(0,parseFloat(it.total)||0),rate=parseFloat(it.rate)||0,qty=Math.max(0,parseFloat(it.qty)||0);
+    var taxable=r2(total/(1+rate/100)),gst=r2(total-taxable),half=r2(gst/2);
+    return{n:i+1,desc:it.desc,hsn:it.hsn,qty:qty,rate:rate,total:total,taxable:taxable,gst:gst,cgst:half,sgst:r2(gst-half),unit:qty?r2(taxable/qty):taxable};
+  }).filter(function(r){return r.total>0||r.desc});
+  rows.forEach(function(r,i){r.n=i+1});
+  var sum=rows.reduce(function(a,r){a.taxable=r2(a.taxable+r.taxable);a.gst=r2(a.gst+r.gst);a.cgst=r2(a.cgst+r.cgst);a.sgst=r2(a.sgst+r.sgst);a.total=r2(a.total+r.total);return a},{taxable:0,gst:0,cgst:0,sgst:0,total:0});
+  return{rows:rows,sum:sum,inter:inter,sCode:sCode,bCode:bCode};
+}
+function V(id){return $(id).value}
+
+/* GSTIN helper */
+var GST_RE=/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/;
+function gstCheck(p){
+  var el=$(p+"Gst"),note=$(p+"GstNote"),v=el.value.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(v!==el.value)el.value=v;
+  if(!v){note.textContent="";note.className="note";return}
+  if(v.length>=2&&nameOf(v.slice(0,2))){$(p+"State").value=nameOf(v.slice(0,2))}
+  if(p==="s"&&v.length>=12&&!$("sPan").value)$("sPan").value=v.slice(2,12);
+  if(v.length<15){note.textContent=v.length+" of 15 characters";note.className="note muted"}
+  else if(GST_RE.test(v)){note.textContent="Format looks right";note.className="note ok"}
+  else{note.textContent="Please re-check this GSTIN";note.className="note err"}
+}
+
+/* ---------- Invoice layouts: HTML preview ---------- */
+function Dt(){
+  var c=calc();
+  return{c:c,s:c.sum,
+    sn:esc(V("sName")||"Seller name"),
+    sa:esc(V("sAddr"))+"\n"+esc(V("sState"))+(V("sPin")?" – "+esc(V("sPin")):""),
+    bn:esc(V("bName")||"Buyer name"),
+    ba:esc(V("bAddr"))+"\n"+esc(V("bState"))+(V("bPin")?" – "+esc(V("bPin")):""),
+    pos:esc(V("bState"))+(c.bCode?" ("+c.bCode+")":""),
+    no:esc(V("invNo")||"—"),dt:esc(fmtDate(V("invDate"))||"—"),
+    ini:esc((V("sName")||"S").trim().charAt(0).toUpperCase()||"S")};
+}
+function idsH(){return (V("sGst")?'<span><b>GSTIN</b> '+esc(V("sGst"))+'</span>':'')+(V("sPan")?'<span><b>PAN</b> '+esc(V("sPan"))+'</span>':'')+(V("sContact")?'<span><b>Ph</b> '+esc(V("sContact"))+'</span>':'')}
+function bExtra(){return (V("bContact")?'<p>Contact: '+esc(V("bContact"))+'</p>':'')+(V("bGst")?'<p>GSTIN: '+esc(V("bGst"))+'</p>':'')}
+function kvRows(d,rc){var a=[["Invoice date",d.dt]];if(V("ordNo"))a.push(["Order no.",esc(V("ordNo"))]);if(V("ordDate"))a.push(["Order date",esc(fmtDate(V("ordDate")))]);a.push(["Place of supply",d.pos]);if(rc)a.push(["Reverse charge","No"]);return a}
+function kvSp(a){return a.map(function(r){return '<span>'+r[0]+'</span><span>'+r[1]+'</span>'}).join("")}
+function stdTable(d){
+  var c=d.c;
+  var body=c.rows.map(function(r){
+    return '<tr><td>'+r.n+'</td><td><div class="d">'+esc(r.desc||"Item")+'</div><div class="hsn">HSN/SAC: '+(r.hsn?esc(r.hsn):"________")+'</div></td><td class="r">'+r.qty+'</td><td class="r">'+money(r.unit)+'</td><td class="r">'+money(r.taxable)+'</td><td class="r">'+r.rate+'%</td>'+
+      (c.inter?'<td class="r">'+money(r.gst)+'</td>':'<td class="r">'+money(r.cgst)+'</td><td class="r">'+money(r.sgst)+'</td>')+'<td class="r">'+money(r.total)+'</td></tr>';
+  }).join("");
+  return '<table class="t"><thead><tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Taxable value</th><th class="r">GST %</th>'+(c.inter?'<th class="r">IGST</th>':'<th class="r">CGST</th><th class="r">SGST</th>')+'<th class="r">Total</th></tr></thead><tbody>'+
+    (body||'<tr><td colspan="'+(c.inter?8:9)+'" style="color:#555">No products added yet.</td></tr>')+'</tbody></table>';
+}
+function cmpTable(d){
+  var c=d.c;
+  var body=c.rows.map(function(r){
+    return '<tr><td>'+r.n+'</td><td><div class="d">'+esc(r.desc||"Item")+'</div><div class="hsn">HSN/SAC: '+(r.hsn?esc(r.hsn):"________")+'</div></td><td class="r">'+r.qty+'</td><td class="r">'+money(r.taxable)+'</td><td class="r">'+r.rate+'%</td><td class="r">'+money(r.gst)+'</td><td class="r">'+money(r.total)+'</td></tr>';
+  }).join("");
+  return '<table class="t"><thead><tr><th>#</th><th>Description</th><th class="r">Qty</th><th class="r">Taxable</th><th class="r">GST %</th><th class="r">Tax</th><th class="r">Total</th></tr></thead><tbody>'+
+    (body||'<tr><td colspan="7" style="color:#555">No products added yet.</td></tr>')+'</tbody></table>';
+}
+function taxRows(d){var s=d.s;return '<div class="row"><span>Taxable value</span><span>'+money(s.taxable)+'</span></div>'+(d.c.inter?'<div class="row"><span>IGST</span><span>'+money(s.gst)+'</span></div>':'<div class="row"><span>CGST</span><span>'+money(s.cgst)+'</span></div><div class="row"><span>SGST</span><span>'+money(s.sgst)+'</span></div>')}
+function gtBox(d){return '<div class="gt"><span>Total</span><b>'+money(d.s.total)+'</b></div>'}
+function wordsBox(d){return '<div class="words"><h4>Amount in words</h4><p>'+esc(words(d.s.total))+'</p><p class="rc">Whether tax is payable under reverse charge: No</p></div>'}
+function footBox(d){return '<div class="foot"><div>This is a computer generated invoice.</div><div class="sig"><div class="line"></div>For '+d.sn+'<br><b>Authorized Signatory</b></div></div>'}
+function sumBox(d,gt){return '<div class="sum">'+wordsBox(d)+'<div class="tot">'+taxRows(d)+(gt===false?'':gtBox(d))+'</div></div>'}
+
+var L={};
+L.classic=function(d){
+  return '<div class="in"><div class="ph"><div class="who"><h3>'+d.sn+'</h3><p>'+d.sa+'</p><div class="ids">'+idsH()+'</div></div>'+
+   '<div class="ttl"><div class="lbl">Tax Invoice</div><div class="big">'+d.no+'</div><div class="orig">Original for recipient</div></div></div>'+
+   '<div class="mid"><div><h4>Billed to</h4><p class="n">'+d.bn+'</p><p class="m">'+d.ba+'</p>'+(V("bContact")?'<p class="m">Contact: '+esc(V("bContact"))+'</p>':'')+(V("bGst")?'<p class="m">GSTIN: '+esc(V("bGst"))+'</p>':'')+'</div>'+
+   '<div><h4>Invoice details</h4><div class="kv">'+kvSp(kvRows(d,false))+'</div></div></div>'+
+   stdTable(d)+sumBox(d,true)+footBox(d)+'</div>';
+};
+L.stripe=function(d){
+  return '<div class="in"><div class="sp-top"><div class="t1">Invoice</div><div class="t2">'+d.sn+'</div></div>'+
+   '<div class="sp-hero"><div><div class="k">Amount due</div><div class="amt">'+money(d.s.total)+'</div></div><div class="sp-meta">'+kvSp([["Invoice number",d.no]].concat(kvRows(d,true)))+'</div></div>'+
+   '<div class="sp-cols"><div><h5>From</h5><p class="n">'+d.sn+'</p><p>'+d.sa+'</p><div class="ids">'+idsH()+'</div></div><div><h5>Bill to</h5><p class="n">'+d.bn+'</p><p>'+d.ba+'</p>'+bExtra()+'</div></div>'+
+   stdTable(d)+sumBox(d,true)+footBox(d)+'</div>';
+};
+L.side=function(d){
+  return '<div class="in"><div class="sd"><aside><div class="logo">'+d.ini+'</div><h3>'+d.sn+'</h3><p>'+d.sa+'</p><div class="sids">'+idsH()+'</div>'+
+   '<h5>Billed to</h5><p class="n">'+d.bn+'</p><p>'+d.ba+'</p>'+bExtra()+
+   '<h5>Invoice details</h5><div class="kvl">'+kvRows(d,true).map(function(r){return '<div><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'}).join("")+'</div>'+
+   '<h5>Amount due</h5><div class="due">'+money(d.s.total)+'</div></aside>'+
+   '<main><div class="mh"><div class="lbl">Tax Invoice</div><div class="big">'+d.no+'</div></div>'+cmpTable(d)+sumBox(d,true)+footBox(d)+'</main></div></div>';
+};
+L.grid=function(d){
+  var s=d.s,rows='<div><span>Taxable value</span><span>'+money(s.taxable)+'</span></div>'+(d.c.inter?'<div><span>IGST</span><span>'+money(s.gst)+'</span></div>':'<div><span>CGST</span><span>'+money(s.cgst)+'</span></div><div><span>SGST</span><span>'+money(s.sgst)+'</span></div>')+'<div><span>Total</span><span>'+money(s.total)+'</span></div>';
+  return '<div class="in"><div class="gd-title"><span></span><b>TAX INVOICE</b><i>Original for recipient</i></div>'+
+   '<div class="gd-top"><div><h6>Seller</h6><div class="b"><div class="n">'+d.sn+'</div>'+d.sa+'<div style="margin-top:6px">'+idsH().replace(/<span>/g,'<span>')+'</div></div></div>'+
+   '<div><h6>Buyer (billed to)</h6><div class="b"><div class="n">'+d.bn+'</div>'+d.ba+(V("bContact")?'<span>Contact: '+esc(V("bContact"))+'</span>':'')+(V("bGst")?'<span>GSTIN: '+esc(V("bGst"))+'</span>':'')+'</div></div>'+
+   '<div><h6>Invoice details</h6><div class="b"><div class="gd-kv">'+kvSp([["Invoice no.",d.no]].concat(kvRows(d,true)))+'</div></div></div></div>'+
+   stdTable(d)+
+   '<div class="gd-bot"><div class="gw"><h6>Amount in words</h6><p>'+esc(words(s.total))+'</p></div><div class="gd-rows">'+rows+'</div></div>'+
+   '<div class="gd-sign"><div class="decl">This is a computer generated invoice.<br>Whether tax is payable under reverse charge: No</div><div class="gs"><div>For '+d.sn+'</div><div class="line"></div><b>Authorized Signatory</b></div></div></div>';
+};
+L.cards=function(d){
+  return '<div class="in"><div class="cd-head"><div><h3>'+d.sn+'</h3><p>'+d.sa+'</p><div class="ids">'+idsH()+'</div></div><div class="cd-pill"><small>TAX INVOICE</small><b>'+d.no+'</b></div></div>'+
+   '<div class="cd-row"><div class="cd"><h5>Billed to</h5><p class="n">'+d.bn+'</p><p>'+d.ba+'</p>'+bExtra()+'</div>'+
+   '<div class="cd"><h5>Details</h5><div class="kv">'+kvSp(kvRows(d,true))+'</div></div>'+
+   '<div class="cd due"><h5>Amount due</h5><div class="amt">'+money(d.s.total)+'</div><small>Inclusive of GST</small></div></div>'+
+   stdTable(d)+sumBox(d,true)+footBox(d)+'</div>';
+};
+L.letter=function(d){
+  return '<div class="in"><div class="lh-head"><h3>'+d.sn+'</h3><p>'+d.sa+'</p><div class="ids">'+idsH()+'</div></div>'+
+   '<div class="lh-title">Tax Invoice</div>'+
+   '<div class="lh-two"><div class="lh-to"><div class="l">To,</div><div class="n">'+d.bn+'</div><p>'+d.ba+'</p>'+bExtra()+'</div><div class="lh-det">'+kvSp([["Invoice no.",d.no]].concat(kvRows(d,true)))+'</div></div>'+
+   stdTable(d)+sumBox(d,true)+footBox(d)+'</div>';
+};
+L.rcpt=function(d){
+  var s=d.s,items=d.c.rows.map(function(r){
+    return '<div class="it"><div class="d">'+esc(r.desc||"Item")+'</div><div class="h">HSN/SAC: '+(r.hsn?esc(r.hsn):"________")+'</div><div class="ln"><span>'+r.qty+' x '+num(r.unit)+'  GST '+r.rate+'%</span><span>'+num(r.total)+'</span></div></div>';
+  }).join("")||'<div class="sm">No products added yet.</div>';
+  var ids=[];if(V("sGst"))ids.push("GSTIN "+esc(V("sGst")));if(V("sPan"))ids.push("PAN "+esc(V("sPan")));if(V("sContact"))ids.push("Ph "+esc(V("sContact")));
+  return '<div class="in"><div class="rc"><div class="c nm">'+d.sn+'</div><div class="c sm">'+d.sa+'</div>'+(ids.length?'<div class="c sm">'+ids.join("  ")+'</div>':'')+
+   '<hr><div class="c"><b>TAX INVOICE</b></div><div style="height:6px"></div><div class="ln"><span>Invoice no.</span><b>'+d.no+'</b></div>'+
+   kvRows(d,true).map(function(r){return '<div class="ln"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join("")+
+   '<hr><div class="bt">BILL TO</div><div><b>'+d.bn+'</b></div><div class="sm">'+d.ba+'</div>'+(V("bContact")?'<div class="sm">Contact: '+esc(V("bContact"))+'</div>':'')+(V("bGst")?'<div class="sm">GSTIN: '+esc(V("bGst"))+'</div>':'')+
+   '<hr>'+items+'<hr>'+
+   '<div class="ln"><span>Taxable value</span><span>'+num(s.taxable)+'</span></div>'+(d.c.inter?'<div class="ln"><span>IGST</span><span>'+num(s.gst)+'</span></div>':'<div class="ln"><span>CGST</span><span>'+num(s.cgst)+'</span></div><div class="ln"><span>SGST</span><span>'+num(s.sgst)+'</span></div>')+
+   '<hr class="dbl"><div class="ln tt"><span>TOTAL</span><span>'+money(s.total)+'</span></div>'+
+   '<div class="sm" style="margin-top:8px">'+esc(words(s.total))+'</div><hr>'+
+   '<div class="c sm">This is a computer generated invoice.</div><div class="c sm" style="margin-top:10px">For '+d.sn+' &mdash; Authorized Signatory</div></div></div>';
+};
+L.band=function(d){
+  var ord=V("ordNo")?esc(V("ordNo"))+(V("ordDate")?" / "+esc(fmtDate(V("ordDate"))):""):"—";
+  return '<div class="bn-top"><div class="bn-l"><div class="logo">'+d.ini+'</div><div><h3>'+d.sn+'</h3><p>'+d.sa+'</p></div></div><div class="bn-r"><div class="lbl">Tax Invoice</div><div class="big">'+d.no+'</div></div></div>'+
+   '<div class="bn-body"><div class="bn-meta"><div><small>Invoice date</small><b>'+d.dt+'</b></div><div><small>Order no.</small><b>'+ord+'</b></div><div><small>Place of supply</small><b>'+d.pos+'</b></div><div><small>Reverse charge</small><b>No</b></div></div>'+
+   '<div class="bn-par"><div><h5>Billed to</h5><p class="n">'+d.bn+'</p><p>'+d.ba+'</p>'+bExtra()+'</div><div><h5>Seller tax details</h5><div class="ids">'+(idsH()||'<span>—</span>')+'</div></div></div>'+
+   stdTable(d)+sumBox(d,false)+'<div class="bn-total"><span>Total payable</span><b>'+money(d.s.total)+'</b></div>'+footBox(d)+'</div>';
+};
+
+var lastHtml={};
+function fitPaper(){var w=$("pw").clientWidth,p=$("paper"),k=Math.min(1,w/760);p.style.zoom=k<1?k:"";}
+
+/* Template thumbnails (real, miniature renders of the current invoice in every layout) */
+function drawTpls(){
+  var bar=$("tplBar"),sl=bar.scrollLeft;
+  bar.innerHTML=THEMES.map(function(t){
+    return '<button type="button" class="tpl'+(t.id===tpl?' on':'')+'" data-tpl="'+t.id+'" aria-pressed="'+(t.id===tpl)+'" aria-label="'+esc(t.name)+' layout"><div class="th"><div class="paper L-'+t.id+'">'+lastHtml[t.id]+'</div></div><span>'+esc(t.name)+'</span></button>';
+  }).join("");
+  bar.scrollLeft=sl;
+  $("tplName").textContent=curTheme().name;
+}
+$("tplBar").addEventListener("click",function(e){
+  var b=e.target.closest("[data-tpl]");if(!b)return;
+  tpl=b.dataset.tpl;persist();
+  $("paper").className="paper L-"+tpl;
+  $("paper").innerHTML=lastHtml[tpl]||"";
+  [].forEach.call($("tplBar").children,function(x){var on=x===b;x.classList.toggle("on",on);x.setAttribute("aria-pressed",on)});
+  $("tplName").textContent=curTheme().name;
+  fitPaper();
+  try{b.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"})}catch(_){}
+});
+
+/* Items UI */
+function rateOpts(sel){return RATES.map(function(r){return '<option value="'+r+'"'+(+sel===r?" selected":"")+'>'+r+'%</option>'}).join("")}
+function drawItems(){
+  $("items").innerHTML=items.map(function(it,i){
+    return '<div class="prow" data-i="'+i+'"><div class="pn">'+(i+1)+'</div>'+
+    '<label class="pd">Product or service<input data-k="desc" value="'+esc(it.desc)+'" autocomplete="off" placeholder="e.g. 256GB SATA SSD"></label>'+
+    '<label>HSN / SAC<input class="mono" data-k="hsn" value="'+esc(it.hsn)+'" autocomplete="off" inputmode="numeric"></label>'+
+    '<label>Qty<input class="mono" data-k="qty" value="'+esc(it.qty)+'" inputmode="decimal"></label>'+
+    '<label>GST %<select data-k="rate">'+rateOpts(it.rate)+'</select></label>'+
+    '<label>Total with GST (₹)<input class="mono" data-k="total" value="'+esc(it.total)+'" inputmode="decimal" placeholder="0.00"></label>'+
+    (items.length>1?'<button class="rm" data-rm="'+i+'" type="button" aria-label="Remove product">×</button>':'<span></span>')+
+    '<div class="calc" data-calc></div></div>';
+  }).join("");
+  items.forEach(function(_,i){updRow(i)});
+}
+function updRow(i){
+  var box=$("items").querySelector('[data-i="'+i+'"]');if(!box)return;
+  var it=items[i],total=parseFloat(it.total)||0,rate=parseFloat(it.rate)||0,tx=r2(total/(1+rate/100)),g=r2(total-tx);
+  box.querySelector("[data-calc]").innerHTML=total>0?'Taxable value <b>'+money(tx)+'</b> &nbsp;·&nbsp; GST <b>'+money(g)+'</b>':'Taxable value and GST appear here.';
+}
+function addItem(){items.push(newItem());drawItems();var rows=$("items").querySelectorAll(".prow");rows[rows.length-1].querySelector("input").focus();refresh()}
+$("btnAdd").onclick=addItem;
+$("items").addEventListener("input",function(e){var b=e.target.closest(".prow");if(!b)return;var i=+b.dataset.i;items[i][e.target.dataset.k]=e.target.value;updRow(i);refresh()});
+$("items").addEventListener("change",function(e){var b=e.target.closest(".prow");if(!b)return;var i=+b.dataset.i;items[i][e.target.dataset.k]=e.target.value;updRow(i);refresh()});
+$("items").addEventListener("click",function(e){var b=e.target.closest("[data-rm]");if(!b)return;items.splice(+b.dataset.rm,1);drawItems();refresh()});
+
+/* Saved parties */
+function partyOf(p){var o={};PARTY.forEach(function(k){o[k]=V(p+k)});return o}
+function saveParty(p){
+  var o=partyOf(p);if(!o.Name.trim())return;
+  var list=parties[p].filter(function(x){return !(x.Name===o.Name&&x.Gst===o.Gst)});list.unshift(o);parties[p]=list.slice(0,8);drawChips();persist();
+}
+function drawChips(){["s","b"].forEach(function(p){
+  $(p+"Chips").innerHTML=parties[p].map(function(x,i){return '<span class="chip"><button type="button" data-use="'+p+i+'">'+esc(x.Name)+'</button><button type="button" class="x" data-del="'+p+i+'" aria-label="Remove saved party">×</button></span>'}).join("");
+})}
+document.addEventListener("click",function(e){
+  var u=e.target.closest("[data-use]"),d=e.target.closest("[data-del]");
+  if(u){var p=u.dataset.use[0],x=parties[p][+u.dataset.use.slice(1)];PARTY.forEach(function(k){$(p+k).value=x[k]||""});gstCheck(p);refresh();toast("Filled in "+x.Name)}
+  if(d){var q=d.dataset.del[0];parties[q].splice(+d.dataset.del.slice(1),1);drawChips();persist()}
+});
+
+/* Local Storage & DB Management */
+function persist(){try{var o={items:items,parties:parties,step:step,tpl:tpl};FIELDS.forEach(function(f){o[f]=V(f)});localStorage.setItem(KEY_STATE,JSON.stringify(o))}catch(e){}}
+function restore(){try{var o=JSON.parse(localStorage.getItem(KEY_STATE)||"null");if(!o)return false;FIELDS.forEach(function(f){if(o[f]!=null)$(f).value=o[f]});if(o.items&&o.items.length)items=o.items;if(o.parties)parties=o.parties;if(o.tpl){tpl=o.tpl;tpl=curTheme().id}return true}catch(e){return false}}
+
+function loadDb(){try{dbInvoices=JSON.parse(localStorage.getItem(KEY_DB)||"[]")}catch(e){dbInvoices=[]}$("savedCount").textContent=dbInvoices.length}
+function saveDb(){try{localStorage.setItem(KEY_DB,JSON.stringify(dbInvoices))}catch(e){}$("savedCount").textContent=dbInvoices.length}
+
+function getRecordData(){
+  var c=calc();
+  var rec={id:V("invNo").trim()||("INV-"+Date.now()),updatedAt:Date.now(),items:JSON.parse(JSON.stringify(items)),totalAmount:c.sum.total,tpl:tpl};
+  FIELDS.forEach(function(f){rec[f]=V(f)});
+  return rec;
+}
+
+function saveCurrentInvoice(){
+  var rec=getRecordData();
+  if(!rec.invNo.trim()){toast("Please set an Invoice Number");go(1);return false;}
+  var idx=dbInvoices.findIndex(function(x){return x.invNo.toLowerCase()===rec.invNo.toLowerCase()});
+  if(idx>=0){dbInvoices[idx]=rec;toast("Updated invoice "+rec.invNo+" in database")}
+  else{dbInvoices.unshift(rec);toast("Saved invoice "+rec.invNo+" to database")}
+  saveDb();
+  renderDbTable();
+  return true;
+}
+
+function deleteInvoiceRecord(invNo){
+  if(!confirm("Delete invoice "+invNo+"?"))return;
+  dbInvoices=dbInvoices.filter(function(x){return x.invNo!==invNo});
+  saveDb();renderDbTable();toast("Invoice deleted");
+}
+
+function loadInvoiceRecord(invNo){
+  var rec=dbInvoices.find(function(x){return x.invNo===invNo});
+  if(!rec)return;
+  FIELDS.forEach(function(f){$(f).value=rec[f]||""});
+  items=rec.items?JSON.parse(JSON.stringify(rec.items)):[newItem()];
+  tpl=rec.tpl||"classic";tpl=curTheme().id;
+  drawItems();gstCheck("s");gstCheck("b");refresh();
+  switchTab("editor");go(4);
+  toast("Loaded "+invNo+" into Editor");
+}
+
+function renderDbTable(){
+  var q=($("dbSearch").value||"").toLowerCase().trim();
+  var filtered=dbInvoices.filter(function(inv){
+    return (inv.invNo||"").toLowerCase().includes(q)||
+           (inv.sName||"").toLowerCase().includes(q)||
+           (inv.bName||"").toLowerCase().includes(q)||
+           (inv.bGst||"").toLowerCase().includes(q);
+  });
+
+  if(!filtered.length){
+    $("dbTbody").innerHTML='<tr><td colspan="6" class="empty-db">No invoices found. Use the editor to save invoices!</td></tr>';
+    return;
+  }
+
+  $("dbTbody").innerHTML=filtered.map(function(inv){
+    return '<tr>'+
+      '<td><b>'+esc(inv.invNo)+'</b></td>'+
+      '<td>'+esc(fmtDate(inv.invDate))+'</td>'+
+      '<td>'+esc(inv.sName||"-")+'</td>'+
+      '<td>'+esc(inv.bName||"-")+'</td>'+
+      '<td><b>'+money(inv.totalAmount||0)+'</b></td>'+
+      '<td><div class="db-actions">'+
+        '<button class="primary" data-db-edit="'+esc(inv.invNo)+'">Edit</button>'+
+        '<button data-db-pdf="'+esc(inv.invNo)+'">Reprint PDF</button>'+
+        '<button class="danger" data-db-del="'+esc(inv.invNo)+'">Delete</button>'+
+      '</div></td>'+
+    '</tr>';
+  }).join("");
+}
+
+$("dbTbody").addEventListener("click",function(e){
+  var eBtn=e.target.closest("[data-db-edit]"),pBtn=e.target.closest("[data-db-pdf]"),dBtn=e.target.closest("[data-db-del]");
+  if(eBtn)loadInvoiceRecord(eBtn.dataset.dbEdit);
+  if(pBtn){loadInvoiceRecord(pBtn.dataset.dbPdf);triggerPdfDownload();}
+  if(dBtn)deleteInvoiceRecord(dBtn.dataset.dbDel);
+});
+
+$("dbSearch").addEventListener("input",renderDbTable);
+
+/* Export JSON Backup */
+$("btnExportDb").onclick=function(){
+  if(!dbInvoices.length && !parties.s.length && !parties.b.length){
+    toast("No data to backup yet.");
+    return;
+  }
+  var backupData={
+    version: "2.1",
+    exportedAt: new Date().toISOString(),
+    invoices: dbInvoices,
+    parties: parties
+  };
+  var blob=new Blob([JSON.stringify(backupData,null,2)],{type:"application/json"});
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="Invoice_Studio_Backup_"+today()+".json";
+  a.click();
+  toast("Backup exported successfully");
+};
+
+/* Import JSON Backup */
+$("btnImportDb").onclick=function(){
+  $("importFileInput").value="";
+  $("importFileInput").click();
+};
+
+$("importFileInput").addEventListener("change",function(e){
+  var file=e.target.files&&e.target.files[0];
+  if(!file)return;
+
+  var reader=new FileReader();
+  reader.onload=function(evt){
+    try{
+      var raw=JSON.parse(evt.target.result);
+      var incomingInvoices=[];
+      var incomingParties=null;
+
+      if(Array.isArray(raw)){
+        incomingInvoices=raw;
+      } else if(raw && typeof raw==="object"){
+        if(Array.isArray(raw.invoices)) incomingInvoices=raw.invoices;
+        if(raw.parties && typeof raw.parties==="object") incomingParties=raw.parties;
+      } else {
+        throw new Error("Invalid format");
+      }
+
+      var validInvoices=incomingInvoices.filter(function(inv){
+        return inv && typeof inv==="object" && (inv.invNo || inv.id);
+      });
+
+      if(!validInvoices.length && !incomingParties){
+        toast("No valid invoice records found in file.");
+        return;
+      }
+
+      var shouldReplace=confirm("Do you want to REPLACE all current data with this backup?\n\nClick 'OK' to Replace All.\nClick 'Cancel' to Merge into existing records.");
+
+      if(shouldReplace){
+        dbInvoices=validInvoices;
+        if(incomingParties) parties=incomingParties;
+      } else {
+        validInvoices.forEach(function(inv){
+          var idx=dbInvoices.findIndex(function(x){
+            return (x.invNo&&inv.invNo && x.invNo.toLowerCase()===inv.invNo.toLowerCase()) || (x.id && x.id===inv.id);
+          });
+          if(idx>=0) dbInvoices[idx]=inv;
+          else dbInvoices.push(inv);
+        });
+        if(incomingParties){
+          if(incomingParties.s) parties.s = (parties.s||[]).concat(incomingParties.s).slice(0,10);
+          if(incomingParties.b) parties.b = (parties.b||[]).concat(incomingParties.b).slice(0,10);
+        }
+      }
+
+      saveDb();
+      drawChips();
+      persist();
+      renderDbTable();
+      toast("Restored "+validInvoices.length+" invoice(s) successfully!");
+    } catch(err){
+      toast("Failed to restore: Invalid JSON backup file.");
+    }
+  };
+  reader.readAsText(file);
+});
+
+/* Tabs & Steps Navigation */
+function switchTab(tab){
+  $("tabEditorBtn").classList.toggle("on",tab==="editor");
+  $("tabDbBtn").classList.toggle("on",tab==="db");
+  $("tabEditor").classList.toggle("on",tab==="editor");
+  $("tabDb").classList.toggle("on",tab==="db");
+  $("steps").style.display=tab==="editor"?"flex":"none";
+  $("dockNav").style.display=tab==="editor"?"block":"none";
+  if(tab==="db")renderDbTable();
+}
+
+$("tabEditorBtn").onclick=function(){switchTab("editor")};
+$("tabDbBtn").onclick=function(){switchTab("db")};
+$("brandBtn").onclick=function(){switchTab("editor");go(1)};
+
+var NAMES=["","Invoice","Seller & buyer","Products","Review"];
+function go(n){
+  if(step===2&&n!==2){saveParty("s");saveParty("b")}
+  step=Math.max(1,Math.min(4,n));
+  for(var i=1;i<=4;i++)$("step"+i).classList.toggle("on",i===step);
+  var bs=$("steps").querySelectorAll("button");
+  bs.forEach(function(b,i){b.classList.toggle("on",i+1===step);b.classList.toggle("done",i+1<step)});
+  $("btnBack").style.visibility=step===1?"hidden":"visible";
+  $("btnNext").style.display=step===4?"none":"";
+  $("btnNext").textContent=step===3?"Review invoice":"Next: "+NAMES[step+1];
+  if(step===4)renderReview();
+  window.scrollTo({top:0});
+  var f=$("step"+step).querySelector("input:not([type=date]),textarea");if(f&&step!==4&&window.innerWidth>700)f.focus({preventScroll:true});
+  persist();
+}
+$("steps").addEventListener("click",function(e){var b=e.target.closest("[data-go]");if(b)go(+b.dataset.go)});
+$("btnNext").onclick=function(){go(step+1)};
+$("btnBack").onclick=function(){go(step-1)};
+
+/* Enter key navigation */
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Enter"||e.shiftKey)return;
+  var t=e.target;if(!t||t.tagName==="TEXTAREA"||t.tagName==="BUTTON")return;
+  var panel=t.closest(".step");if(!panel)return;
+  e.preventDefault();
+  var row=t.closest(".prow");
+  var all=[].slice.call(panel.querySelectorAll("input,select,textarea")).filter(function(x){return !x.disabled&&x.offsetParent!==null});
+  var i=all.indexOf(t);
+  if(row&&t.dataset.k==="total"&&row===$("items").lastElementChild){addItem();return}
+  if(i>=0&&i<all.length-1){all[i+1].focus()}else if(step<4){go(step+1)}
+});
+
+/* Review & Validation */
+function missingList(){
+  var m=[];if(!V("invNo").trim())m.push("invoice number");if(!V("sName").trim())m.push("seller name");if(!V("bName").trim())m.push("buyer name");if(!V("bState"))m.push("buyer state");
+  if(!calc().rows.some(function(r){return r.total>0}))m.push("at least one product with a total");return m}
+function renderReview(){
+  var m=missingList();
+  $("missing").innerHTML=m.length?'<div class="missing"><b>Still needed:</b> '+m.join(", ")+'. Use Back to fill these in.</div>':"";
+  $("btnPdf").disabled=m.length>0;
+  var d=Dt();lastHtml={};THEMES.forEach(function(t){lastHtml[t.id]=L[t.id](d)});
+  $("paper").className="paper L-"+tpl;
+  $("paper").innerHTML=lastHtml[tpl];fitPaper();
+  drawTpls();
+}
+function refresh(){
+  var c=calc();$("dockTotal").textContent=money(c.sum.total);
+  $("dockSub").textContent=c.rows.length?"Invoice total · "+c.rows.length+(c.rows.length===1?" product · ":" products · ")+(c.inter?"IGST":"CGST + SGST"):"Invoice total";
+  $("taxTag").textContent=(c.inter?"Different states: IGST applies":"Same state: CGST + SGST applies")+(V("bState")?" · Place of supply "+V("bState"):"");
+  $("sumline").innerHTML='<span>Taxable value <b>'+money(c.sum.taxable)+'</b></span><span>'+(c.inter?'IGST <b>'+money(c.sum.gst)+'</b>':'CGST <b>'+money(c.sum.cgst)+'</b></span><span>SGST <b>'+money(c.sum.sgst)+'</b>')+'</span><span>Total <b>'+money(c.sum.total)+'</b></span>';
+  if(step===4)renderReview();
+  persist();
+}
+
+/* Text Export */
+function asText(){
+  var c=calc(),s=c.sum,L=[];
+  L.push("# TAX INVOICE","","**Invoice No:** "+V("invNo")+"  |  **Date:** "+fmtDate(V("invDate")));
+  if(V("ordNo"))L.push("**Order No:** "+V("ordNo")+(V("ordDate")?"  |  **Order Date:** "+fmtDate(V("ordDate")):""));
+  L.push("**Place of Supply:** "+V("bState")+(c.bCode?" ("+c.bCode+")":"")+"  |  **Reverse Charge:** No","");
+  L.push("**Sold By:** "+V("sName"),V("sAddr")+", "+V("sState")+(V("sPin")?" - "+V("sPin"):""));
+  if(V("sContact"))L.push("Contact: "+V("sContact"));if(V("sPan"))L.push("PAN: "+V("sPan"));if(V("sGst"))L.push("GSTIN: "+V("sGst"));
+  L.push("","**Billed To:** "+V("bName"),V("bAddr")+", "+V("bState")+(V("bPin")?" - "+V("bPin"):""));
+  if(V("bContact"))L.push("Contact: "+V("bContact"));if(V("bGst"))L.push("GSTIN: "+V("bGst"));
+  L.push("","| # | Description | HSN/SAC | Qty | Unit Price | Taxable Value | GST % | "+(c.inter?"IGST":"CGST | SGST")+" | Total |");
+  L.push("|---|---|---|---|---|---|---|"+(c.inter?"---|":"---|---|")+"---|");
+  c.rows.forEach(function(r){L.push("| "+r.n+" | "+r.desc+" | "+(r.hsn||"____")+" | "+r.qty+" | "+money(r.unit)+" | "+money(r.taxable)+" | "+r.rate+"% | "+(c.inter?money(r.gst):money(r.cgst)+" | "+money(r.sgst))+" | "+money(r.total)+" |")});
+  L.push("","Taxable Value: "+money(s.taxable));
+  if(c.inter)L.push("IGST: "+money(s.gst));else{L.push("CGST: "+money(s.cgst));L.push("SGST: "+money(s.sgst))}
+  L.push("**TOTAL: "+money(s.total)+"**","","Amount in words: "+words(s.total),"","For "+V("sName"),"Authorized Signatory");
+  return L.join("\n");
+}
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast._t);toast._t=setTimeout(function(){t.classList.remove("on")},2600)}
+$("btnCopy").onclick=function(){
+  var txt=asText();
+  function fb(){$("fbText").value=txt;$("fallback").style.display="block";$("fbText").focus();$("fbText").select()}
+  try{navigator.clipboard.writeText(txt).then(function(){toast("Invoice text copied")},fb)}catch(e){fb()}
+};
+
+/* ---------- PDF generation: one drawing routine per layout ---------- */
+var PDFL={};
+function pm(n){return "Rs. "+num(n)}
+function tx_(doc,a){doc.setTextColor(a[0],a[1],a[2])}
+function fl_(doc,a){doc.setFillColor(a[0],a[1],a[2])}
+function dr_(doc,a){doc.setDrawColor(a[0],a[1],a[2])}
+function addrTxt(){return (V("sAddr")?V("sAddr")+", ":"")+V("sState")+(V("sPin")?" - "+V("sPin"):"")}
+function idsArr(){var a=[];if(V("sGst"))a.push("GSTIN: "+V("sGst"));if(V("sPan"))a.push("PAN: "+V("sPan"));if(V("sContact"))a.push("Ph: "+V("sContact"));return a}
+function bLines(doc,w,d){
+  var l=doc.splitTextToSize((V("bAddr")?V("bAddr")+", ":"")+V("bState")+(V("bPin")?" - "+V("bPin"):""),w);
+  if(V("bContact"))l.push("Contact: "+V("bContact"));if(V("bGst"))l.push("GSTIN: "+V("bGst"));return l;
+}
+function kvArr(d,rc){
+  var k=[["Invoice date",fmtDate(V("invDate"))||"-"]];if(V("ordNo"))k.push(["Order no.",V("ordNo")]);if(V("ordDate"))k.push(["Order date",fmtDate(V("ordDate"))]);
+  k.push(["Place of supply",V("bState")+(d.c.bCode?" ("+d.c.bCode+")":"")]);if(rc!==false)k.push(["Reverse charge","No"]);return k;
+}
+function runTable(doc,d,o){
+  var c=d.c,head,body;
+  if(o.compact){
+    head=["#","Description","Qty","Taxable","GST %","Tax","Total"];
+    body=c.rows.map(function(r){return[r.n,r.desc+"\nHSN/SAC: "+(r.hsn||"________"),r.qty,num(r.taxable),r.rate+"%",num(r.gst),num(r.total)]});
+  }else{
+    head=["#","Description","Qty","Unit price","Taxable value","GST %"].concat(c.inter?["IGST"]:["CGST","SGST"]).concat(["Total"]);
+    body=c.rows.map(function(r){var row=[r.n,r.desc+"\nHSN/SAC: "+(r.hsn||"________"),r.qty,num(r.unit),num(r.taxable),r.rate+"%"];
+      if(c.inter)row.push(num(r.gst));else{row.push(num(r.cgst));row.push(num(r.sgst))}row.push(num(r.total));return row});
+  }
+  var cs={0:{cellWidth:o.compact?6:8}};for(var k=2;k<head.length;k++)cs[k]={halign:"right"};
+  var st={font:o.font||"helvetica",fontSize:o.fs||8.3,cellPadding:o.pad||{top:2.6,bottom:2.6,left:1.6,right:1.6},textColor:0,lineColor:[170,170,170],overflow:"linebreak"};
+  if(o.styles)for(var q in o.styles)st[q]=o.styles[q];
+  var hooks={didDrawPage:o.onPage||function(){}};if(o.willPage)hooks.willDrawPage=o.willPage;
+  var cfg={startY:o.y,head:[head],body:body,theme:"plain",margin:{left:o.ml||14,right:o.mr||14},styles:st,headStyles:o.hs,bodyStyles:o.bs||{},alternateRowStyles:o.alt||{},columnStyles:cs};
+  for(var h in hooks)cfg[h]=hooks[h];
+  doc.autoTable(cfg);
+  return doc.lastAutoTable.finalY;
+}
+/* totals + amount in words. o: y, x, r, font, acc, tint, style(box|soft|fill|line|none), rad, wx, ww, lbl, rule */
+function pTot(doc,d,o){
+  var s=d.s,c=d.c,F=o.font||"helvetica",A=o.acc||[0,0,0],TN=o.tint||[240,240,240],y=o.y,x=o.x,r=o.r,w=r-x,R=o.rad==null?1:o.rad;
+  var lines=[["Taxable value",s.taxable]].concat(c.inter?[["IGST",s.gst]]:[["CGST",s.cgst],["SGST",s.sgst]]);
+  lines.forEach(function(q,i){var yy=y+i*6.4;doc.setFont(F,"normal");doc.setFontSize(8.8);tx_(doc,[80,80,80]);doc.text(q[0],x,yy);tx_(doc,[0,0,0]);doc.text(pm(q[1]),r,yy,{align:"right"});
+    if(o.rule!==false){dr_(doc,[205,205,205]);doc.setLineWidth(.15);doc.line(x,yy+2,r,yy+2)}});
+  var gy=y+lines.length*6.4+1,tc=A,ac=A;
+  if(o.style==="box"){dr_(doc,A);doc.setLineWidth(.6);doc.roundedRect(x,gy,w,12,R,R)}
+  else if(o.style==="soft"){fl_(doc,TN);doc.roundedRect(x,gy,w,12,R,R,"F")}
+  else if(o.style==="fill"){fl_(doc,A);doc.roundedRect(x,gy,w,12,R,R,"F");tc=[255,255,255];ac=[255,255,255]}
+  else if(o.style==="double"){dr_(doc,A);doc.setLineWidth(.3);doc.line(x,gy,r,gy);doc.setLineWidth(.7);doc.line(x,gy+12,r,gy+12);doc.setLineWidth(.2);doc.line(x,gy+13.2,r,gy+13.2)}
+  else{dr_(doc,A);doc.setLineWidth(.45);doc.line(x,gy,r,gy);doc.line(x,gy+12,r,gy+12)}
+  doc.setFont(F,"bold");doc.setFontSize(8);tx_(doc,tc);doc.text("TOTAL",x+(o.style==="line"||o.style==="double"?1:4),gy+7.4,{charSpace:1});
+  doc.setFontSize(13);tx_(doc,ac);doc.text(pm(s.total),r-(o.style==="line"||o.style==="double"?1:4),gy+8,{align:"right"});
+  var end=gy+12;
+  if(o.ww){
+    doc.setFont(F,"bold");doc.setFontSize(7);tx_(doc,o.lbl||A);doc.text("AMOUNT IN WORDS",o.wx,y-0.5,{charSpace:.8});
+    tx_(doc,[0,0,0]);doc.setFontSize(10);var wl=doc.splitTextToSize(words(s.total),o.ww);doc.text(wl,o.wx,y+5.5);
+    doc.setFont(F,"normal");doc.setFontSize(7.5);tx_(doc,[90,90,90]);doc.text("Whether tax is payable under reverse charge: No",o.wx,y+6+wl.length*4.6+3);
+  }
+  return end;
+}
+function pFoot(doc,y,o){
+  o=o||{};var F=o.font||"helvetica",L=o.l||14,R=o.r||196;
+  if(y>258){doc.addPage();y=30}
+  dr_(doc,[170,170,170]);doc.setLineWidth(.25);doc.line(L,y,R,y);
+  doc.setFont(F,"normal");doc.setFontSize(7.5);tx_(doc,[90,90,90]);doc.text("This is a computer generated invoice.",L,y+5);
+  dr_(doc,[0,0,0]);doc.line(R-55,y+20,R,y+20);doc.setFontSize(9);tx_(doc,[0,0,0]);
+  doc.text("For "+(V("sName")||"Seller"),R,y+25,{align:"right"});doc.setFont(F,"bold");doc.text("Authorized Signatory",R,y+30,{align:"right"});
+  return y+32;
+}
+function hdrStyle(fs,col,fill,top,bot,w){return{fontStyle:"bold",fontSize:fs,textColor:col,fillColor:fill,lineColor:top||[0,0,0],lineWidth:{top:top?(w||.45):0,bottom:bot?(w||.45):0,left:0,right:0}}}
+function bodyLine(col,w){return{lineColor:col,lineWidth:{top:0,bottom:w,left:0,right:0}}}
+
+/* 1 Classic */
+PDFL.classic=function(doc,d){
+  var W=210,M=14,F="helvetica",y=18,BK=[0,0,0];
+  fl_(doc,BK);doc.rect(M,10,W-2*M,1.2,"F");
+  doc.setFont(F,"bold");doc.setFontSize(16);tx_(doc,BK);
+  var nl=doc.splitTextToSize(V("sName")||"Seller",110),ny=y+3;doc.text(nl,M,ny);
+  var sy=ny+nl.length*6.2-1;doc.setFont(F,"normal");doc.setFontSize(8.5);tx_(doc,[70,70,70]);
+  var al=doc.splitTextToSize(addrTxt(),100);doc.text(al,M,sy);sy+=al.length*3.9+1;
+  var ids=idsArr();if(ids.length){tx_(doc,BK);doc.text(ids.join("    "),M,sy);sy+=4}
+  doc.setFont(F,"bold");doc.setFontSize(8);tx_(doc,[50,50,50]);doc.text("TAX INVOICE",W-M,y+3,{align:"right",charSpace:1.2});
+  doc.setFontSize(19);tx_(doc,BK);doc.text(V("invNo")||"-",W-M,y+12,{align:"right"});
+  doc.setFont(F,"normal");doc.setFontSize(7);tx_(doc,[90,90,90]);doc.text("ORIGINAL FOR RECIPIENT",W-M,y+17,{align:"right"});
+  var y0=Math.max(sy,y+20)+5;
+  doc.setFont(F,"normal");doc.setFontSize(8.5);
+  var bl=bLines(doc,92,d),kv=kvArr(d);
+  var h=Math.max(16+bl.length*4,10+kv.length*5.2);
+  dr_(doc,[110,110,110]);doc.setLineWidth(.25);doc.roundedRect(M,y0,W-2*M,h,1,1);doc.line(M+106,y0,M+106,y0+h);
+  doc.setFont(F,"bold");doc.setFontSize(7);tx_(doc,[50,50,50]);doc.text("BILLED TO",M+4,y0+5.5,{charSpace:.8});doc.text("INVOICE DETAILS",M+110,y0+5.5,{charSpace:.8});
+  tx_(doc,BK);doc.setFontSize(10.5);doc.text(V("bName")||"Buyer",M+4,y0+11);
+  doc.setFont(F,"normal");doc.setFontSize(8.5);tx_(doc,[60,60,60]);doc.text(bl,M+4,y0+15.5);
+  kv.forEach(function(r,i){var yy=y0+11+i*5.2;tx_(doc,[90,90,90]);doc.text(r[0],M+110,yy);tx_(doc,BK);doc.text(String(r[1]),W-M-4,yy,{align:"right"})});
+  var ey=runTable(doc,d,{y:y0+h+7,hs:hdrStyle(7.2,BK,[255,255,255],true,true),bs:bodyLine([170,170,170],.15),
+    onPage:function(p){if(p.pageNumber>1){fl_(doc,BK);doc.rect(M,10,W-2*M,1.2,"F")}}});
+  var fy=ey+9;if(fy>232){doc.addPage();fy=22}
+  var end=pTot(doc,d,{y:fy,x:W-M-82,r:W-M,style:"box",acc:BK,wx:M,ww:W-2*M-82-8});
+  pFoot(doc,Math.max(end,fy+30)+14);
+};
+
+/* 2 Modern */
+PDFL.stripe=function(doc,d){
+  var W=210,M=16,F="helvetica",INK=[26,31,54],MUT=[105,115,134],AC=[99,91,255],y=22;
+  doc.setFont(F,"bold");doc.setFontSize(20);tx_(doc,INK);doc.text("Invoice",M,y);
+  doc.setFont(F,"normal");doc.setFontSize(9);tx_(doc,MUT);doc.text(V("sName")||"Seller",W-M,y,{align:"right"});
+  var hy=y+14;
+  doc.setFont(F,"bold");doc.setFontSize(7.5);tx_(doc,AC);doc.text("AMOUNT DUE",M,hy,{charSpace:1});
+  doc.setFont(F,"normal");doc.setFontSize(28);tx_(doc,INK);doc.text(pm(d.s.total),M,hy+11);
+  var kv=[["Invoice number",V("invNo")||"-"]].concat(kvArr(d));
+  doc.setFontSize(8.3);kv.forEach(function(r,i){var yy=hy-1+i*5.2;tx_(doc,MUT);doc.text(r[0],W-M-62,yy);tx_(doc,INK);doc.setFont(F,"bold");doc.text(String(r[1]),W-M,yy,{align:"right"});doc.setFont(F,"normal")});
+  var ly=hy+Math.max(18,kv.length*5.2+3);
+  dr_(doc,[230,233,240]);doc.setLineWidth(.3);doc.line(M,ly,W-M,ly);
+  var cy=ly+10;
+  doc.setFont(F,"bold");doc.setFontSize(7);tx_(doc,AC);doc.text("FROM",M,cy,{charSpace:1});doc.text("BILL TO",M+94,cy,{charSpace:1});
+  tx_(doc,INK);doc.setFontSize(10);doc.text(V("sName")||"Seller",M,cy+6);doc.text(V("bName")||"Buyer",M+94,cy+6);
+  doc.setFont(F,"normal");doc.setFontSize(8.5);tx_(doc,MUT);
+  var a1=doc.splitTextToSize(addrTxt(),84).concat(idsArr()),a2=bLines(doc,84,d);
+  doc.text(a1,M,cy+11);doc.text(a2,M+94,cy+11);
+  var ty=cy+11+Math.max(a1.length,a2.length)*4+6;
+  var ey=runTable(doc,d,{y:ty,ml:M,mr:M,hs:{fontStyle:"bold",fontSize:7.2,textColor:MUT,fillColor:[255,255,255],lineColor:INK,lineWidth:{top:0,bottom:.4,left:0,right:0}},bs:bodyLine([230,233,240],.2)});
+  var fy=ey+9;if(fy>232){doc.addPage();fy=22}
+  var end=pTot(doc,d,{y:fy,x:W-M-82,r:W-M,style:"line",acc:INK,wx:M,ww:W-2*M-82-8,lbl:AC});
+  pFoot(doc,Math.max(end,fy+30)+14,{l:M,r:W-M});
+};
+
+/* 3 Sidebar */
+PDFL.side=function(doc,d){
+  var W=210,SB=62,MX=70,MR=12,F="helvetica",AC=[47,95,163],INK=[26,36,56],MUT=[95,108,130],TN=[238,243,251],y=24;
+  function bg(){fl_(doc,TN);doc.rect(0,0,SB,297,"F")}
+  bg();
+  fl_(doc,AC);doc.circle(18,y,5.5,"F");doc.setFont(F,"bold");doc.setFontSize(13);tx_(doc,[255,255,255]);doc.text((V("sName")||"S").trim().charAt(0).toUpperCase(),18,y+1.8,{align:"center"});
+  y+=13;doc.setFontSize(11.5);tx_(doc,INK);var nl=doc.splitTextToSize(V("sName")||"Seller",SB-16);doc.text(nl,8,y);y+=nl.length*4.8+1;
+  doc.setFont(F,"normal");doc.setFontSize(7.8);tx_(doc,MUT);var al=doc.splitTextToSize(addrTxt(),SB-16);doc.text(al,8,y);y+=al.length*3.6+2;
+  tx_(doc,INK);idsArr().forEach(function(t){doc.text(doc.splitTextToSize(t,SB-16),8,y);y+=3.8});
+  function sec(t){y+=7;doc.setFont(F,"bold");doc.setFontSize(6.8);tx_(doc,AC);doc.text(t,8,y,{charSpace:.9});y+=5}
+  sec("BILLED TO");doc.setFont(F,"bold");doc.setFontSize(9.5);tx_(doc,INK);var bn=doc.splitTextToSize(V("bName")||"Buyer",SB-16);doc.text(bn,8,y);y+=bn.length*4+.5;
+  doc.setFont(F,"normal");doc.setFontSize(7.8);tx_(doc,MUT);var bl=bLines(doc,SB-16,d);doc.text(bl,8,y);y+=bl.length*3.6;
+  sec("INVOICE DETAILS");
+  kvArr(d).forEach(function(r){doc.setFont(F,"normal");doc.setFontSize(6.8);tx_(doc,MUT);doc.text(r[0],8,y);doc.setFont(F,"bold");doc.setFontSize(8.3);tx_(doc,INK);doc.text(doc.splitTextToSize(String(r[1]),SB-16),8,y+3.8);y+=9});
+  sec("AMOUNT DUE");doc.setFont(F,"bold");doc.setFontSize(13);tx_(doc,AC);doc.text(pm(d.s.total),8,y+1);
+  doc.setFontSize(8);tx_(doc,MUT);doc.setFont(F,"bold");doc.setFontSize(8);
+  /* main */
+  doc.setFont(F,"bold");doc.setFontSize(8);tx_(doc,AC);doc.text("TAX INVOICE",MX,24,{charSpace:1.4});
+  doc.setFontSize(18);tx_(doc,INK);doc.text(V("invNo")||"-",W-MR,24,{align:"right"});
+  var ey=runTable(doc,d,{y:34,ml:MX,mr:MR,compact:true,fs:7.6,pad:{top:2.3,bottom:2.3,left:1.2,right:1.2},hs:{fontStyle:"bold",fontSize:6.6,textColor:AC,fillColor:[230,237,248],lineWidth:0},bs:bodyLine([227,233,243],.15),
+    willPage:function(p){if(p.pageNumber>1)bg()}});
+  var fy=ey+10;if(fy>225){doc.addPage();bg();fy=24}
+  doc.setFont(F,"bold");doc.setFontSize(7);tx_(doc,AC);doc.text("AMOUNT IN WORDS",MX,fy-.5,{charSpace:.8});
+  tx_(doc,[0,0,0]);doc.setFontSize(9.5);var wl=doc.splitTextToSize(words(d.s.total),W-MR-MX);doc.text(wl,MX,fy+5);
+  doc.setFont(F,"normal");doc.setFontSize(7.5);tx_(doc,[90,90,90]);doc.text("Whether tax is payable under reverse charge: No",MX,fy+5+wl.length*4.4+2);
+  var ty=fy+5+wl.length*4.4+12;
+  var end=pTot(doc,d,{y:ty,x:W-MR-80,r:W-MR,style:"soft",acc:AC,tint:[230,237,248],rad:2});
+  pFoot(doc,end+14,{l:MX,r:W-MR});
+};
+
+/* 4 Ledger Grid */
+PDFL.grid=function(doc,d){
+  var W=210,M=12,F="helvetica",BK=[0,0,0],GR=[239,239,239],w=W-2*M,y=14;
+  doc.setLineWidth(.3);dr_(doc,BK);doc.rect(M,y,w,10);
+  doc.setFont(F,"bold");doc.setFontSize(13);tx_(doc,BK);doc.text("TAX INVOICE",W/2,y+6.8,{align:"center",charSpace:1.6});
+  doc.setFont(F,"normal");doc.setFontSize(6.8);tx_(doc,[90,90,90]);doc.text("ORIGINAL FOR RECIPIENT",W-M-3,y+6,{align:"right"});
+  y+=10;
+  var c1=M,c2=M+w*.38,c3=M+w*.72,cw=[c2-c1,c3-c2,M+w-c3];
+  doc.setFont(F,"normal");doc.setFontSize(8.2);
+  var sl=doc.splitTextToSize(addrTxt(),cw[0]-6).concat(idsArr()),bl=bLines(doc,cw[1]-6,d),kv=[["Invoice no.",V("invNo")||"-"]].concat(kvArr(d));
+  var bh=Math.max(10+sl.length*3.9,10+bl.length*3.9,9+kv.length*5.2)+2;
+  doc.rect(M,y,w,bh);doc.line(c2,y,c2,y+bh);doc.line(c3,y,c3,y+bh);
+  [c1,c2,c3].forEach(function(cx,i){fl_(doc,GR);doc.rect(cx,y,cw[i],6,"FD")});
+  doc.setFont(F,"bold");doc.setFontSize(6.8);tx_(doc,BK);doc.text("SELLER",c1+3,y+4.2,{charSpace:.8});doc.text("BUYER (BILLED TO)",c2+3,y+4.2,{charSpace:.8});doc.text("INVOICE DETAILS",c3+3,y+4.2,{charSpace:.8});
+  doc.setFontSize(9.5);doc.text(V("sName")||"Seller",c1+3,y+11);doc.text(V("bName")||"Buyer",c2+3,y+11);
+  doc.setFont(F,"normal");doc.setFontSize(8.2);tx_(doc,[40,40,40]);doc.text(sl,c1+3,y+15.5);doc.text(bl,c2+3,y+15.5);
+  kv.forEach(function(r,i){var yy=y+11+i*5.2;tx_(doc,[90,90,90]);doc.text(r[0],c3+3,yy);tx_(doc,BK);doc.setFont(F,"bold");doc.text(String(r[1]),M+w-3,yy,{align:"right"});doc.setFont(F,"normal")});
+  y+=bh;
+  var ey=runTable(doc,d,{y:y,ml:M,mr:M,fs:8,pad:{top:2.2,bottom:2.2,left:1.6,right:1.6},styles:{lineWidth:.25,lineColor:BK},
+    hs:{fontStyle:"bold",fontSize:7,textColor:BK,fillColor:GR,lineWidth:.25,lineColor:BK},bs:{lineWidth:.25,lineColor:BK}});
+  if(ey>238){doc.addPage();ey=16}
+  var s=d.s,rows=[["Taxable value",s.taxable]].concat(d.c.inter?[["IGST",s.gst]]:[["CGST",s.cgst],["SGST",s.sgst]]).concat([["Total",s.total]]);
+  var rh=7,bx=M+w*.58,bh2=Math.max(rows.length*rh,22);
+  dr_(doc,BK);doc.setLineWidth(.25);doc.rect(M,ey,w,bh2);doc.line(bx,ey,bx,ey+bh2);
+  doc.setFont(F,"bold");doc.setFontSize(6.8);tx_(doc,BK);doc.text("AMOUNT IN WORDS",M+3,ey+5,{charSpace:.8});
+  doc.setFontSize(9.5);var wl=doc.splitTextToSize(words(s.total),bx-M-8);doc.text(wl,M+3,ey+10.5);
+  rows.forEach(function(r,i){var ry=ey+i*rh,last=i===rows.length-1;
+    if(last){fl_(doc,GR);doc.rect(bx,ry,M+w-bx,rh,"FD")}else if(i>0){doc.line(bx,ry,M+w,ry)}
+    doc.setFont(F,last?"bold":"normal");doc.setFontSize(last?10:8.8);tx_(doc,BK);doc.text(r[0],bx+3,ry+4.9);doc.text(pm(r[1]),M+w-3,ry+4.9,{align:"right"})});
+  var sy=ey+bh2;
+  doc.rect(M,sy,w,34);doc.line(bx,sy,bx,sy+34);
+  doc.setFont(F,"normal");doc.setFontSize(7.8);tx_(doc,[70,70,70]);doc.text("This is a computer generated invoice.",M+3,sy+6);doc.text("Whether tax is payable under reverse charge: No",M+3,sy+11);
+  tx_(doc,BK);doc.setFontSize(8.5);doc.text("For "+(V("sName")||"Seller"),M+w-3,sy+6,{align:"right"});
+  doc.line(bx+14,sy+26,M+w-3,sy+26);doc.setFont(F,"bold");doc.text("Authorized Signatory",M+w-3,sy+31,{align:"right"});
+};
+
+/* 5 Cards */
+PDFL.cards=function(doc,d){
+  var W=210,M=14,F="helvetica",AC=[15,118,110],INK=[30,41,59],MUT=[100,116,139],TN=[236,248,246],y=20;
+  doc.setFont(F,"bold");doc.setFontSize(15);tx_(doc,INK);var nl=doc.splitTextToSize(V("sName")||"Seller",110);doc.text(nl,M,y);
+  var sy=y+nl.length*6+.5;doc.setFont(F,"normal");doc.setFontSize(8.5);tx_(doc,MUT);var al=doc.splitTextToSize(addrTxt(),100);doc.text(al,M,sy);sy+=al.length*3.9+1;
+  var ids=idsArr();if(ids.length){tx_(doc,INK);doc.text(ids.join("    "),M,sy);sy+=4}
+  fl_(doc,TN);doc.roundedRect(W-M-46,y-6,46,15,7.5,7.5,"F");
+  doc.setFont(F,"bold");doc.setFontSize(6.2);tx_(doc,AC);doc.text("TAX INVOICE",W-M-23,y-1.2,{align:"center",charSpace:1.2});
+  doc.setFontSize(11);doc.text(V("invNo")||"-",W-M-23,y+5.2,{align:"center"});
+  var cy=Math.max(sy,y+14)+6,gap=4,cw=(W-2*M-2*gap)/3;
+  doc.setFont(F,"normal");doc.setFontSize(8);
+  var bl=bLines(doc,cw-8,d),kv=kvArr(d),ch=Math.max(15+bl.length*3.8,11+kv.length*5,32);
+  function card(i){var x=M+i*(cw+gap);if(i===2){fl_(doc,TN);dr_(doc,[207,234,230])}else{dr_(doc,[226,232,240])}doc.setLineWidth(.3);doc.roundedRect(x,cy,cw,ch,3.5,3.5,i===2?"FD":"S");return x}
+  var x0=card(0);doc.setFont(F,"bold");doc.setFontSize(6.6);tx_(doc,AC);doc.text("BILLED TO",x0+4,cy+6,{charSpace:.9});
+  tx_(doc,INK);doc.setFontSize(9.5);doc.text(doc.splitTextToSize(V("bName")||"Buyer",cw-8),x0+4,cy+11.5);
+  doc.setFont(F,"normal");doc.setFontSize(8);tx_(doc,MUT);doc.text(bl,x0+4,cy+16.5);
+  var x1=card(1);doc.setFont(F,"bold");doc.setFontSize(6.6);tx_(doc,AC);doc.text("DETAILS",x1+4,cy+6,{charSpace:.9});
+  kv.forEach(function(r,i){var yy=cy+12+i*5;doc.setFont(F,"normal");doc.setFontSize(7.6);tx_(doc,MUT);doc.text(r[0],x1+4,yy);tx_(doc,INK);doc.setFont(F,"bold");doc.text(doc.splitTextToSize(String(r[1]),cw*.5)[0],x1+cw-4,yy,{align:"right"})});
+  var x2=card(2);doc.setFont(F,"bold");doc.setFontSize(6.6);tx_(doc,AC);doc.text("AMOUNT DUE",x2+4,cy+6,{charSpace:.9});
+  doc.setFontSize(13);doc.text(pm(d.s.total),x2+4,cy+16);doc.setFont(F,"normal");doc.setFontSize(7.6);tx_(doc,MUT);doc.text("Inclusive of GST",x2+4,cy+22);
+  var ey=runTable(doc,d,{y:cy+ch+8,hs:{fontStyle:"bold",fontSize:7.2,textColor:AC,fillColor:TN,lineWidth:0},bs:bodyLine([237,241,246],.2)});
+  var fy=ey+9;if(fy>228){doc.addPage();fy=22}
+  var wx=M;
+  var th=Math.max(0,0);
+  dr_(doc,[226,232,240]);doc.setLineWidth(.3);doc.roundedRect(W-M-88,fy-8,88,(d.c.inter?1:2)*6.4+6.4+1+12+9,3.5,3.5);
+  var end=pTot(doc,d,{y:fy,x:W-M-82,r:W-M-6,style:"soft",acc:AC,tint:TN,rad:2.5,rule:false,wx:wx,ww:W-2*M-88-8,lbl:AC});
+  pFoot(doc,Math.max(end+4,fy+34)+12);
+};
+
+/* 6 Letterhead */
+PDFL.letter=function(doc,d){
+  var W=210,M=16,F="times",AC=[122,31,43],y=24,MUT=[100,100,100];
+  doc.setFont(F,"bold");doc.setFontSize(23);tx_(doc,AC);var nl=doc.splitTextToSize(V("sName")||"Seller",W-2*M-20);doc.text(nl,W/2,y,{align:"center"});y+=nl.length*9;
+  doc.setFont(F,"normal");doc.setFontSize(9.5);tx_(doc,MUT);var al=doc.splitTextToSize(addrTxt(),130);doc.text(al,W/2,y,{align:"center"});y+=al.length*4.2;
+  var ids=idsArr();if(ids.length){tx_(doc,[40,40,40]);doc.text(ids.join("   |   "),W/2,y,{align:"center"});y+=4.4}
+  dr_(doc,AC);doc.setLineWidth(.9);doc.line(M,y+1.5,W-M,y+1.5);doc.setLineWidth(.25);doc.line(M,y+3.2,W-M,y+3.2);y+=13;
+  doc.setFont(F,"bold");doc.setFontSize(10);tx_(doc,AC);doc.text("TAX INVOICE",W/2,y,{align:"center",charSpace:3});
+  var tw=doc.getTextWidth("TAX INVOICE")+11*3*0.3528*0+14;doc.setLineWidth(.25);doc.line(M,y-1.2,W/2-tw/2-6,y-1.2);doc.line(W/2+tw/2+6,y-1.2,W-M,y-1.2);
+  y+=11;
+  doc.setFont(F,"italic");doc.setFontSize(9);tx_(doc,MUT);doc.text("To,",M,y);
+  doc.setFont(F,"bold");doc.setFontSize(12.5);tx_(doc,[30,30,30]);doc.text(V("bName")||"Buyer",M,y+5.5);
+  doc.setFont(F,"normal");doc.setFontSize(9.5);tx_(doc,[70,70,70]);var bl=bLines(doc,95,d);doc.text(bl,M,y+10.5);
+  var kv=[["Invoice no.",V("invNo")||"-"]].concat(kvArr(d));
+  kv.forEach(function(r,i){var yy=y+i*5.4;doc.setFont(F,"italic");doc.setFontSize(9.5);tx_(doc,MUT);doc.text(r[0]+" :",W-M-70,yy);doc.setFont(F,"normal");tx_(doc,[30,30,30]);doc.text(String(r[1]),W-M,yy,{align:"right"})});
+  var ty=y+Math.max(10.5+bl.length*4.2,kv.length*5.4)+6;
+  var ey=runTable(doc,d,{y:ty,ml:M,mr:M,font:F,fs:8.8,hs:{fontStyle:"bold",fontSize:7.8,textColor:AC,fillColor:[255,255,255],lineColor:AC,lineWidth:{top:.7,bottom:.7,left:0,right:0}},bs:bodyLine([232,222,222],.2)});
+  var fy=ey+9;if(fy>232){doc.addPage();fy=22}
+  var end=pTot(doc,d,{y:fy,x:W-M-82,r:W-M,style:"double",acc:AC,font:F,wx:M,ww:W-2*M-82-8});
+  pFoot(doc,Math.max(end,fy+30)+14,{font:F,l:M,r:W-M});
+};
+
+/* 7 Receipt */
+PDFL.rcpt=function(doc,d){
+  var W=210,F="courier",cx=W/2,L=cx-48,R=cx+48,y=22,s=d.s;
+  function chk(n){if(y+n>280){doc.addPage();y=22}}
+  function dash(dbl){chk(6);dr_(doc,[70,70,70]);if(dbl){doc.setLineWidth(.25);doc.line(L,y,R,y);doc.line(L,y+1,R,y+1);y+=5}else{doc.setLineDashPattern([1.2,1],0);doc.setLineWidth(.3);doc.line(L,y,R,y);doc.setLineDashPattern([],0);y+=5}}
+  function ctr(t,fs,b,col){doc.setFont(F,b?"bold":"normal");doc.setFontSize(fs);tx_(doc,col||[30,30,30]);doc.splitTextToSize(t,96).forEach(function(l){chk(fs*.5);doc.text(l,cx,y,{align:"center"});y+=fs*.5})}
+  function ln(a,b,fs,bold){chk(fs*.5);doc.setFont(F,bold?"bold":"normal");doc.setFontSize(fs);tx_(doc,[30,30,30]);doc.text(a,L,y);doc.text(b,R,y,{align:"right"});y+=fs*.5}
+  ctr(V("sName")||"Seller",13,true);y+=1;ctr(addrTxt(),8,false,[80,80,80]);var ids=idsArr();if(ids.length)ctr(ids.join("  "),8,false,[80,80,80]);
+  y+=2;dash();ctr("TAX INVOICE",10,true);y+=2;
+  ln("Invoice no.",V("invNo")||"-",8.6,true);kvArr(d).forEach(function(r){ln(r[0],String(r[1]),8.6)});
+  y+=1;dash();
+  doc.setFont(F,"bold");doc.setFontSize(8.6);tx_(doc,[30,30,30]);doc.text("BILL TO",L,y);y+=4.4;
+  doc.setFontSize(9.5);doc.splitTextToSize(V("bName")||"Buyer",96).forEach(function(l){doc.text(l,L,y);y+=4.6});
+  doc.setFont(F,"normal");doc.setFontSize(8);tx_(doc,[80,80,80]);doc.splitTextToSize((V("bAddr")?V("bAddr")+", ":"")+V("bState")+(V("bPin")?" - "+V("bPin"):""),96).concat(V("bContact")?["Contact: "+V("bContact")]:[]).concat(V("bGst")?["GSTIN: "+V("bGst")]:[]).forEach(function(l){chk(4);doc.text(l,L,y);y+=3.9});
+  y+=1;dash();
+  d.c.rows.forEach(function(r){
+    chk(18);doc.setFont(F,"bold");doc.setFontSize(9);tx_(doc,[30,30,30]);doc.splitTextToSize(r.desc||"Item",96).forEach(function(l){doc.text(l,L,y);y+=4.3});
+    doc.setFont(F,"normal");doc.setFontSize(7.4);tx_(doc,[110,110,110]);doc.text("HSN/SAC: "+(r.hsn||"________"),L,y);y+=3.8;
+    ln(r.qty+" x "+num(r.unit)+"  GST "+r.rate+"%",num(r.total),8.6);y+=2.2;
+  });
+  dash();
+  ln("Taxable value",num(s.taxable),8.8);if(d.c.inter)ln("IGST",num(s.gst),8.8);else{ln("CGST",num(s.cgst),8.8);ln("SGST",num(s.sgst),8.8)}
+  y+=1;dash(true);ln("TOTAL",pm(s.total),11.5,true);y+=1.5;
+  doc.setFont(F,"normal");doc.setFontSize(8);tx_(doc,[80,80,80]);doc.splitTextToSize(words(s.total),96).forEach(function(l){chk(4);doc.text(l,L,y);y+=3.9});
+  y+=1;dash();ctr("This is a computer generated invoice.",7.8,false,[90,90,90]);y+=3;ctr("For "+(V("sName")||"Seller")+" - Authorized Signatory",7.8,false,[90,90,90]);
+};
+
+/* 8 Banner */
+PDFL.band=function(doc,d){
+  var W=210,M=14,F="helvetica",AC=[194,65,12],TN=[253,241,231],INK=[41,37,36],MUT=[120,113,108];
+  doc.setFont(F,"normal");doc.setFontSize(8.2);
+  var al=doc.splitTextToSize(addrTxt(),100),bh=Math.max(34,14+al.length*3.9+10);
+  fl_(doc,TN);doc.rect(0,0,W,bh,"F");fl_(doc,AC);doc.rect(0,bh,W,.9,"F");
+  doc.circle(M+8,bh/2,8,"F");doc.setFont(F,"bold");doc.setFontSize(16);tx_(doc,[255,255,255]);doc.text((V("sName")||"S").trim().charAt(0).toUpperCase(),M+8,bh/2+2.2,{align:"center"});
+  doc.setFontSize(13);tx_(doc,INK);var nl=doc.splitTextToSize(V("sName")||"Seller",100);doc.text(nl,M+22,bh/2-al.length*1.9-1);
+  doc.setFont(F,"normal");doc.setFontSize(8.2);tx_(doc,MUT);doc.text(al,M+22,bh/2-al.length*1.9+4+(nl.length-1)*5);
+  doc.setFont(F,"bold");doc.setFontSize(7.5);tx_(doc,AC);doc.text("TAX INVOICE",W-M,bh/2-3,{align:"right",charSpace:1.4});
+  doc.setFontSize(20);tx_(doc,INK);doc.text(V("invNo")||"-",W-M,bh/2+6,{align:"right"});
+  var y=bh+11,cw=(W-2*M)/4,ord=V("ordNo")?V("ordNo")+(V("ordDate")?" / "+fmtDate(V("ordDate")):""):"-";
+  [["INVOICE DATE",fmtDate(V("invDate"))||"-"],["ORDER NO.",ord],["PLACE OF SUPPLY",V("bState")+(d.c.bCode?" ("+d.c.bCode+")":"")],["REVERSE CHARGE","No"]].forEach(function(r,i){
+    var x=M+i*cw;doc.setFont(F,"bold");doc.setFontSize(6.2);tx_(doc,MUT);doc.text(r[0],x,y,{charSpace:.8});doc.setFontSize(8.8);tx_(doc,INK);doc.text(doc.splitTextToSize(r[1],cw-4)[0],x,y+5)});
+  y+=10;dr_(doc,[234,223,213]);doc.setLineWidth(.25);doc.line(M,y,W-M,y);y+=9;
+  doc.setFont(F,"bold");doc.setFontSize(6.8);tx_(doc,AC);doc.text("BILLED TO",M,y,{charSpace:1});doc.text("SELLER TAX DETAILS",M+98,y,{charSpace:1});
+  tx_(doc,INK);doc.setFontSize(10.5);doc.text(V("bName")||"Buyer",M,y+6);
+  doc.setFont(F,"normal");doc.setFontSize(8.4);tx_(doc,MUT);var bl=bLines(doc,88,d);doc.text(bl,M,y+11);
+  var ids=idsArr();tx_(doc,INK);ids.forEach(function(t,i){doc.text(t,M+98,y+6+i*4.6)});if(!ids.length){doc.text("-",M+98,y+6)}
+  var ty=y+11+Math.max(bl.length*3.9,ids.length*4.6)+6;
+  var ey=runTable(doc,d,{y:ty,hs:{fontStyle:"bold",fontSize:7.2,textColor:AC,fillColor:[255,255,255],lineColor:AC,lineWidth:{top:.5,bottom:.5,left:0,right:0}},bs:bodyLine([238,227,217],.2)});
+  var fy=ey+9;if(fy>218){doc.addPage();fy=22}
+  var end=pTot(doc,d,{y:fy,x:W-M-82,r:W-M,style:"none",acc:AC,wx:M,ww:W-2*M-82-8,lbl:AC,rule:true});
+  /* style none draws line total: overwrite with band below */
+  var by=Math.max(end,fy+28)+4;
+  fl_(doc,TN);doc.rect(M,by,W-2*M,15,"F");fl_(doc,AC);doc.rect(M,by,1.8,15,"F");
+  doc.setFont(F,"bold");doc.setFontSize(8.5);tx_(doc,AC);doc.text("TOTAL PAYABLE",M+8,by+9.2,{charSpace:1.2});doc.setFontSize(15);doc.text(pm(d.s.total),W-M-6,by+10,{align:"right"});
+  pFoot(doc,by+26);
+};
+
+function makePdf(){
+  var J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;
+  var doc=new J({unit:"mm",format:"a4"}),d={c:calc()};d.s=d.c.sum;
+  (PDFL[tpl]||PDFL.classic)(doc,d);
+  return doc;
+}
+
+async function triggerPdfDownload(){
+  var doc;try{doc=makePdf()}catch(e){doc=null}
+  if(!doc){toast("The PDF tool did not load. Reload the page and try again.");return}
+  var fname="Invoice_"+(V("invNo")||"draft").replace(/[^A-Za-z0-9._-]+/g,"-")+".pdf";
+  if(downloads){
+    try{await downloads.save({filename:fname,data:doc.output("arraybuffer")});toast("PDF saved")}
+    catch(e){toast(e&&e.code==="declined"?"Download cancelled":"Could not save the PDF here. Please try again.")}
+  } else {
+    doc.save(fname);
+    toast("Downloaded "+fname);
+  }
+}
+
+$("btnPdf").onclick=async function(){
+  saveCurrentInvoice();
+  await triggerPdfDownload();
+};
+
+$("btnSaveDb").onclick=function(){
+  if(saveCurrentInvoice()){
+    switchTab("db");
+  }
+};
+
+$("btnNew").onclick=function(){
+  $("invNo").value=nextNo(V("invNo"));$("invDate").value=today();$("ordNo").value="";$("ordDate").value="";
+  ["bName","bAddr","bPin","bContact","bGst"].forEach(function(k){$(k).value=""});$("bState").value="";$("bGstNote").textContent="";
+  items=[newItem()];drawItems();refresh();go(2);toast("Ready for the next invoice")};
+
+/* Boot & Initialization */
+var sh='<option value="">Select state</option>'+STATES.map(function(x){return '<option value="'+x[0]+'">'+x[0]+' ('+x[1]+')</option>'}).join("");
+$("sState").innerHTML=sh;$("bState").innerHTML=sh;
+
+loadDb();
+
+if(!restore()){
+  $("invNo").value="";$("sName").value="AV INFOLINE";
+  $("sAddr").value="Building 2 (Wh 2), Plot no. 12/P2 (IT Sector), Hitech, Defence and Aerospace Park, Devanahalli, Bengaluru";
+  $("sPin").value="562149";$("sGst").value="29BEDPP6338E1ZB";$("sPan").value="BEDPP6338E";$("sState").value="Karnataka";$("taxMode").value="auto";
+}
+if(!$("invDate").value)$("invDate").value=today();
+if(!items.length)items=[newItem()];
+
+drawItems();drawChips();gstCheck("s");gstCheck("b");
+FIELDS.forEach(function(f){var el=$(f);var h=function(){if(f==="sGst")gstCheck("s");if(f==="bGst")gstCheck("b");refresh()};el.addEventListener("input",h);el.addEventListener("change",h)});
+window.addEventListener("resize",fitPaper);
+refresh();go(1);
+
+if(window.claude&&claude.use){claude.use("downloads").then(function(d){downloads=d;if(!d)$("btnPdf").title="Saving files is not available in this view"}).catch(function(){})}
+})();
+</script>
+
+</body>
+</html>
